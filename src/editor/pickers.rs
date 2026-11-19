@@ -152,7 +152,7 @@ impl Editor {
     }
 
     pub fn grep(&mut self, query: Option<&str>) {
-        let root = cwd();
+        let root = self.working_dir();
         self.grep_in(&root, query.unwrap_or(""));
     }
 
@@ -188,7 +188,7 @@ impl Editor {
     }
 
     pub fn pick_buffer_list(&mut self) {
-        let root = cwd();
+        let root = self.working_dir();
         let names: Vec<String> = self
             .buffers()
             .into_iter()
@@ -204,7 +204,7 @@ impl Editor {
     }
 
     pub fn find_files(&mut self, query: Option<&str>) {
-        let root = cwd();
+        let root = self.working_dir();
         self.find_files_in(&root, query.unwrap_or(""));
     }
 
@@ -288,6 +288,13 @@ impl Editor {
         let said = format!("{} of focus, done", minutes_said(*minutes));
         self.info(said.clone());
         Some(said)
+    }
+
+    pub(crate) fn working_dir(&self) -> PathBuf {
+        self.explorer
+            .as_ref()
+            .map(|x| x.root().to_path_buf())
+            .unwrap_or_else(cwd)
     }
 
     pub(crate) fn file_dir(&self) -> PathBuf {
