@@ -6,13 +6,15 @@ pub fn parse(spec: &str) -> Vec<Key> {
 }
 
 /// A key as vim takes it: alt and a key is esc then the key, as terminals have always sent
-/// it (so alt-j leaves insert mode and moves down), and any other modifier is let go. Alt-j
-/// and Alt-k in normal and visual mode are the exception, as `Editor::takes_alt` says.
+/// it (so alt-j leaves insert mode and moves down), Ctrl-[ is esc, and any other modifier is
+/// let go. Alt-j and Alt-k in normal and visual mode are the exception, as `Editor::takes_alt`
+/// says.
 pub fn as_vim(key: Key) -> (Option<Key>, Key) {
     match key {
         Key::Alt(c) => (Some(Key::Esc), Key::Char(c)),
         Key::Mod(Mods::ALT, k @ (NamedKey::Backspace | NamedKey::Enter | NamedKey::Tab)) => (Some(Key::Esc), k.into()),
         Key::Mod(_, k) => (None, k.into()),
+        Key::Chord(Mods::CTRL, '[') => (None, Key::Esc),
         other => (None, other),
     }
 }
@@ -61,6 +63,7 @@ mod tests {
             (Some(Key::Esc), Key::Backspace)
         );
         assert_eq!(as_vim(Key::Mod(Mods::CTRL, NamedKey::Left)), (None, Key::Left));
+        assert_eq!(as_vim(Key::Chord(Mods::CTRL, '[')), (None, Key::Esc));
         assert_eq!(as_vim(Key::Ctrl('r')), (None, Key::Ctrl('r')));
         assert_eq!(as_vim(Key::BackTab), (None, Key::BackTab));
     }
