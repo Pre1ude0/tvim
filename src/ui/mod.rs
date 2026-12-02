@@ -348,12 +348,7 @@ fn accent(e: &Editor) -> Rgb {
     mix(base, palette::BLUSH, 0.3)
 }
 
-// a few dots at a time fade in and out, each lasting 3-6s
-pub(crate) fn twinkle(i: usize, n: usize, t: f64) -> f32 {
-    twinkle_among(i, n, t, 14)
-}
-
-// the same, with a star for every `per` dots
+// a few dots at a time fade in and out, each lasting 3-6s, a star for every `per` dots
 pub(crate) fn twinkle_among(i: usize, n: usize, t: f64, per: usize) -> f32 {
     if t <= 0.0 || n == 0 {
         return 0.0;

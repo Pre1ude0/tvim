@@ -4,7 +4,7 @@ use tinsel::{Rgb, bold, mix, paint, palette};
 
 use super::{
     Colors, Drawn, LILAC, SIDE_DIM, accent, crumb_scope, diff_totals, display_path, draw_explorer, file_name, input,
-    outline, tab_names, twinkle, windows,
+    outline, tab_names, windows,
 };
 use crate::diff::Mark;
 use crate::editor::{Editor, Message, Mode};
@@ -314,41 +314,22 @@ fn constellation(e: &Editor, frame: &mut Frame, area: Rect, accent: Rgb, c: &Col
     let at = e.cursor().row * 1000 / (total - 1).max(1);
     let shown = super::glide(&e.anim.star, at, 1000, e.options.smooth && now > 0.0, frame);
     let here = ((shown * (n - 1) + 500) / 1000).min(n - 1);
-    let sparkle = if e.mode().is_visual() {
-        [mix(palette::AMBER, bar, 0.45), palette::AMBER, palette::SHINE]
-    } else {
-        [palette::BERRY, palette::ROSE, palette::SHINE]
-    };
-    frame.animate_fps(super::TWINKLE_FPS);
-    let t = frame.ambient_time();
+    let rest = |color: Rgb| ("·", mix(color, bar, 0.3));
     for i in 0..n {
-        let tw = twinkle(i, n, t);
-        let star = |rest: Rgb, ramp: [Rgb; 3]| {
-            if tw >= 0.08 {
-                (
-                    ["⋆", "✧", "✦"][((tw * 3.0) as usize).min(2)],
-                    tinsel::style::sample(&ramp, tw),
-                )
-            } else {
-                ("·", mix(rest, bar, 0.3))
-            }
-        };
-        let tinted = |c: Rgb| [mix(c, bar, 0.45), c, palette::SHINE];
-        let flare = |color: Rgb| mix(mix(color, bar, 0.2), palette::SHINE, 0.55 * tw);
         let (ch, ink) = if i == here {
             ("✶", accent)
         } else if hit[i] && sparse {
-            ("◇", flare(palette::BLUSH))
+            ("◇", mix(palette::BLUSH, bar, 0.2))
         } else if let Some(m) = mark[i] {
             match m {
-                Mark::Added => star(palette::SAGE, tinted(palette::SAGE)),
-                Mark::Changed => star(palette::AMBER, tinted(palette::AMBER)),
-                Mark::Removed | Mark::RemovedAbove => ("×", flare(palette::RED)),
+                Mark::Added => rest(palette::SAGE),
+                Mark::Changed => rest(palette::AMBER),
+                Mark::Removed | Mark::RemovedAbove => ("×", mix(palette::RED, bar, 0.2)),
             }
         } else if hit[i] {
             ("·", palette::BLUSH)
         } else {
-            star(mix(palette::LINE, palette::SOFT, 0.35), sparkle)
+            rest(mix(palette::LINE, palette::SOFT, 0.35))
         };
         let ch = if i == here {
             bold(&paint(ink, ch))
