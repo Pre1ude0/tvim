@@ -79,7 +79,7 @@ impl Editor {
             })
             .collect();
         let mut menu = Menu::new("undo history", entries);
-        menu.selected = current.and_then(|c| picks.iter().position(|&i| i == c)).unwrap_or(0);
+        menu.select(current.and_then(|c| picks.iter().position(|&i| i == c)).unwrap_or(0));
         self.menu = Some((menu, Choosing::History(picks)));
     }
 

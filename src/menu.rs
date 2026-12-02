@@ -1,7 +1,10 @@
 //! A short list to choose one thing from, shown by the cursor: what a language server can do
 //! with the code, say.
 
-use tinsel::app::Key;
+use tinsel::app::{Choice, Event, Key};
+
+// the most rows it shows at once; the rest scroll
+const ROWS: usize = 12;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
@@ -12,11 +15,12 @@ pub struct Entry {
     pub disabled: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct Menu {
     pub title: String,
     pub entries: Vec<Entry>,
-    pub selected: usize,
+    // tinsel's menu, which moves, scrolls, draws and takes clicks
+    widget: tinsel::app::Menu,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,40 +32,65 @@ pub enum Picked {
 
 impl Menu {
     pub fn new(title: &str, entries: Vec<Entry>) -> Menu {
+        // the first nine are numbered, to choose straight away
+        let labels = entries.iter().enumerate().map(|(i, e)| match i {
+            0..9 => format!("{} {}", i + 1, e.label),
+            _ => format!("  {}", e.label),
+        });
+        let mut widget = tinsel::app::Menu::new(labels)
+            .title(title)
+            .footer("enter · esc")
+            .max_rows(ROWS);
+        for (i, e) in entries.iter().enumerate() {
+            widget = match &e.disabled {
+                Some(why) => widget.hint(i, why.as_str()).disabled(i),
+                None => widget.hint(i, e.hint.as_str()),
+            };
+        }
         Menu {
             title: title.to_string(),
             entries,
-            selected: 0,
+            widget: crate::ui::in_theme_menu(widget),
         }
+    }
+
+    pub fn selected(&self) -> usize {
+        self.widget.highlighted()
+    }
+
+    pub fn select(&mut self, index: usize) {
+        self.widget.set_highlighted(index);
+    }
+
+    pub fn widget(&self) -> &tinsel::app::Menu {
+        &self.widget
     }
 
     pub fn key(&mut self, key: Key) -> Picked {
-        let n = self.entries.len();
-        match key {
+        let key = match key {
             Key::Esc | Key::Ctrl('c') | Key::Char('q') => return Picked::Close,
-            Key::Down | Key::Char('j') | Key::Ctrl('n') | Key::Tab => self.selected = (self.selected + 1) % n.max(1),
-            Key::Up | Key::Char('k') | Key::Ctrl('p') | Key::BackTab => {
-                self.selected = (self.selected + n.max(1) - 1) % n.max(1)
-            }
-            Key::Home | Key::Char('g') => self.selected = 0,
-            Key::End | Key::Char('G') => self.selected = n.saturating_sub(1),
-            Key::Enter => return self.choose(self.selected),
-            // the first nine are numbered, to choose straight away
-            Key::Char(c @ '1'..='9') => {
-                let i = c as usize - '1' as usize;
-                if i < n {
-                    self.selected = i;
-                    return self.choose(i);
-                }
-            }
-            _ => {}
-        }
-        Picked::Stay
+            Key::Char('g') => Key::Home,
+            Key::Char('G') => Key::End,
+            Key::Char(c @ '1'..='9') => return self.choose(c as usize - '1' as usize),
+            k => k,
+        };
+        self.handle(&Event::Key(key))
     }
 
-    fn choose(&self, i: usize) -> Picked {
+    fn handle(&mut self, event: &Event) -> Picked {
+        match self.widget.handle(event) {
+            Some(Choice::Picked(i)) => Picked::Chose(i),
+            Some(_) => Picked::Close,
+            None => Picked::Stay,
+        }
+    }
+
+    fn choose(&mut self, i: usize) -> Picked {
         match self.entries.get(i) {
-            Some(e) if e.disabled.is_none() => Picked::Chose(i),
+            Some(e) if e.disabled.is_none() => {
+                self.select(i);
+                Picked::Chose(i)
+            }
             _ => Picked::Stay,
         }
     }
@@ -87,13 +116,14 @@ mod tests {
     fn moving_round_and_choosing() {
         let mut m = menu();
         assert_eq!(m.key(Key::Char('k')), Picked::Stay);
-        assert_eq!(m.selected, 2, "round to the end");
+        assert_eq!(m.selected(), 2, "round to the end");
         assert_eq!(m.key(Key::Down), Picked::Stay);
-        assert_eq!(m.selected, 0, "and back");
+        assert_eq!(m.selected(), 0, "and back");
         m.key(Key::Ctrl('n'));
-        assert_eq!(m.key(Key::Enter), Picked::Stay, "one that's disabled can't be chosen");
-        m.key(Key::Char('j'));
+        assert_eq!(m.selected(), 2, "past the one that can't be chosen");
         assert_eq!(m.key(Key::Enter), Picked::Chose(2));
+        assert_eq!(m.key(Key::Char('g')), Picked::Stay);
+        assert_eq!(m.selected(), 0);
         assert_eq!(m.key(Key::Esc), Picked::Close);
     }
 

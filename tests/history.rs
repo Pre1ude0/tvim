@@ -13,7 +13,7 @@ fn space_u_lists_every_state_the_text_has_been_in() {
     let labels: Vec<&str> = m.entries.iter().map(|x| x.label.as_str()).collect();
     assert_eq!(labels.len(), 3);
     assert!(labels[0].ends_with("· now"), "{labels:?}");
-    assert_eq!(m.selected, 0, "now is chosen to start");
+    assert_eq!(m.selected(), 0, "now is chosen to start");
     assert_eq!(m.entries[0].hint, "+1 −1");
 }
 

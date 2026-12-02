@@ -254,6 +254,12 @@ fn colors() -> Colors {
     }
 }
 
+/// tinsel's menu in the colours of tvim's own pickers.
+pub(crate) fn in_theme_menu(m: tinsel::app::Menu) -> tinsel::app::Menu {
+    let c = colors();
+    m.background(c.bar).highlight(c.picked).accent(palette::ROSE)
+}
+
 const LILAC: Rgb = Rgb(196, 166, 238);
 const BLUE: Rgb = Rgb(141, 182, 242);
 const PEACH: Rgb = Rgb(246, 184, 150);
@@ -546,7 +552,7 @@ fn draw_with(e: &Editor, frame: &mut Frame, hints: bool) {
     }
     let menu = text_cursor(e, e.mode(), d.body).and_then(|at| Some((e.menu()?, at)));
     if let Some((m, (x, y, _))) = menu {
-        overlays::menu(m, frame, d.panes, (x, y), &c);
+        overlays::menu(m, frame, d.panes, (x, y));
     }
     let hover = text_cursor(e, e.mode(), d.body).filter(|_| e.hover().is_some());
     if let Some((x, y, _)) = hover {
@@ -2105,10 +2111,10 @@ mod tests {
         assert_eq!(
             menu,
             [
-                "╭─ ✦ code actions ────────────╮",
-                "│ › 1 Inline x       refactor │",
-                "│   2 Extract    no selection │",
-                "╰─────────────── enter · esc ─╯"
+                "╭─ code actions ─────────────╮",
+                "│ › 1 Inline x      refactor │",
+                "│   2 Extract   no selection │",
+                "╰────────────── enter · esc ─╯"
             ],
             "{shown}"
         );
