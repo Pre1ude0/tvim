@@ -578,15 +578,7 @@ fn recent_row(f: &Finder, i: usize, path: &str, hits: &[usize], frame: &mut Fram
         }
     });
     let dir = dir.trim_end_matches('/');
-    let home = std::env::var("HOME").ok().filter(|h| !h.is_empty());
-    let dir = match home
-        .as_deref()
-        .and_then(|h| std::path::Path::new(dir).strip_prefix(h).ok())
-    {
-        Some(rel) if rel.as_os_str().is_empty() => "~".to_string(),
-        Some(rel) => format!("~/{}", rel.display()),
-        None => dir.to_string(),
-    };
+    let dir = crate::paths::tilde(std::path::Path::new(dir));
     let room = row.width.saturating_sub(at.len() + 7 + tinsel::text::width(file));
     let dir = tinsel::text::truncate_start(&dir, room.max(1));
     let mark = if selected {
