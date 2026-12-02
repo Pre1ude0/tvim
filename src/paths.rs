@@ -23,6 +23,16 @@ pub fn absolute(path: &Path) -> PathBuf {
         .unwrap_or_else(|_| path.to_path_buf())
 }
 
+/// The path as people write it, with the home folder as `~`.
+pub fn tilde(path: &Path) -> String {
+    let home = std::env::var("HOME").ok().filter(|h| !h.is_empty());
+    match home.as_deref().and_then(|h| path.strip_prefix(h).ok()) {
+        Some(rel) if rel.as_os_str().is_empty() => "~".to_string(),
+        Some(rel) => format!("~/{}", rel.display()),
+        None => path.display().to_string(),
+    }
+}
+
 /// `\\?\C:\a` as `C:\a` and `\\?\UNC\server\share` as `\\server\share`, or `None` when the
 /// path has no such prefix or needs it: too long for the plain form, or with a part Windows
 /// would read differently without it.
@@ -55,7 +65,18 @@ pub(crate) fn plain(path: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::plain;
+    use super::{plain, tilde};
+    use std::path::Path;
+
+    #[test]
+    fn the_home_folder_is_a_tilde() {
+        let Some(home) = std::env::var("HOME").ok().filter(|h| h.len() > 1) else {
+            return;
+        };
+        assert_eq!(tilde(Path::new(&home)), "~");
+        assert_eq!(tilde(&Path::new(&home).join("a/b.rs")), "~/a/b.rs");
+        assert_eq!(tilde(Path::new("/elsewhere/c")), "/elsewhere/c");
+    }
 
     #[test]
     fn the_prefix_goes_when_the_plain_path_means_the_same() {
