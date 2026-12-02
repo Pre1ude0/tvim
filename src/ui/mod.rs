@@ -1506,12 +1506,7 @@ fn display_path(path: &Path) -> String {
     if let Some(rel) = cwd.as_deref().and_then(|d| path.strip_prefix(d).ok()) {
         return rel.display().to_string();
     }
-    if let Ok(home) = std::env::var("HOME") {
-        if let Ok(rel) = path.strip_prefix(&home) {
-            return format!("~/{}", rel.display());
-        }
-    }
-    path.display().to_string()
+    crate::paths::tilde(path)
 }
 
 struct Tab {
