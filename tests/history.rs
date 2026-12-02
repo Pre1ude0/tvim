@@ -76,3 +76,25 @@ fn a_files_kept_history_is_listed_before_any_change() {
     assert_eq!(m.entries.len(), 2);
     assert!(m.entries[0].label.ends_with("· now"));
 }
+
+#[test]
+fn a_long_history_scrolls_and_a_click_chooses() {
+    use tinsel::app::{App, Event, Mouse, MouseKind};
+    let mut e = common::ed("");
+    for n in 0..20 {
+        e.keys(&tvim::keys::parse(&format!("o{n}<Esc>")));
+    }
+    e.keys(&tvim::keys::parse(" u"));
+    let mut t = tvim::ui::Tvim::new(e);
+    let screen = tinsel::with_color_mode(tinsel::ColorMode::None, || tinsel::app::snapshot(&t, 80, 30).plain());
+    let rows = screen.lines().filter(|l| l.contains('│') && l.contains(" ago")).count();
+    assert!(rows <= 12, "at most twelve rows show:\n{screen}");
+    let (y, line) = screen
+        .lines()
+        .enumerate()
+        .find(|(_, l)| l.contains("3 "))
+        .expect("a third row");
+    let x = line.chars().position(|c| c == '3').unwrap();
+    t.event(&Event::Mouse(Mouse::new(MouseKind::Click, x, y)));
+    assert!(t.editor.menu().is_none(), "chosen, it closes:\n{screen}");
+}

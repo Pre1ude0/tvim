@@ -149,7 +149,20 @@ impl Editor {
         let (Input::Key(key), Some((menu, _))) = (input, self.menu.as_mut()) else {
             return;
         };
-        match menu.key(key) {
+        let picked = menu.key(key);
+        self.menu_picked(picked);
+    }
+
+    /// A click on an item chooses it; a click outside closes the menu.
+    pub fn menu_mouse(&mut self, m: &tinsel::app::Mouse) {
+        if let Some((menu, _)) = self.menu.as_mut() {
+            let picked = menu.mouse(m);
+            self.menu_picked(picked);
+        }
+    }
+
+    fn menu_picked(&mut self, picked: Picked) {
+        match picked {
             Picked::Stay => {}
             Picked::Close => self.menu = None,
             Picked::Chose(i) => {

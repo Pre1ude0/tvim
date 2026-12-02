@@ -1,7 +1,7 @@
 //! A short list to choose one thing from, shown by the cursor: what a language server can do
 //! with the code, say.
 
-use tinsel::app::{Choice, Event, Key};
+use tinsel::app::{Choice, Event, Key, Mouse};
 
 // the most rows it shows at once; the rest scroll
 const ROWS: usize = 12;
@@ -75,6 +75,11 @@ impl Menu {
             k => k,
         };
         self.handle(&Event::Key(key))
+    }
+
+    /// A click on an item chooses it; a click outside closes the menu.
+    pub fn mouse(&mut self, m: &Mouse) -> Picked {
+        self.handle(&Event::Mouse(*m))
     }
 
     fn handle(&mut self, event: &Event) -> Picked {
