@@ -18,6 +18,17 @@ pub fn as_vim(key: Key) -> (Option<Key>, Key) {
     }
 }
 
+/// Whether only a terminal speaking the kitty keyboard protocol could have sent `key`: the
+/// others send Ctrl-i as Tab, Ctrl-m and Ctrl-j as Enter, Ctrl-h as Backspace, and drop
+/// Shift and Ctrl from Enter, Tab and Backspace (though not from the arrows).
+pub fn told_apart(key: Key) -> bool {
+    match key {
+        Key::Ctrl('i' | 'm' | 'j' | 'h') | Key::Chord(..) => true,
+        Key::Mod(mods, NamedKey::Enter | NamedKey::Tab | NamedKey::Backspace) => mods != Mods::ALT,
+        _ => false,
+    }
+}
+
 /// A key as the modes take it, after mappings: modifiers on named keys are dropped, Ctrl-Shift
 /// and a letter is Ctrl and the letter, and Ctrl-m is Enter. Ctrl-i is Tab unless `jumps`.
 /// Any other Ctrl chord is None.
@@ -86,6 +97,13 @@ mod tests {
 
     #[test]
     fn keys_only_kitty_sends_come_to_what_others_send() {
+        assert!(told_apart(Key::Ctrl('i')) && told_apart(Key::Mod(Mods::SHIFT, NamedKey::Enter)));
+        assert!(!told_apart(Key::Tab) && !told_apart(Key::Ctrl('r')));
+        assert!(!told_apart(Key::Mod(Mods::ALT, NamedKey::Enter)));
+        assert!(
+            !told_apart(Key::Mod(Mods::CTRL, NamedKey::Left)),
+            "any terminal sends Ctrl-←"
+        );
         assert_eq!(plain(Key::Mod(Mods::SHIFT, NamedKey::Enter), false), Some(Key::Enter));
         assert_eq!(
             plain(Key::Chord(Mods::CTRL | Mods::SHIFT, 'a'), false),
