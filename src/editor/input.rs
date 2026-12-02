@@ -145,6 +145,16 @@ impl Editor {
     }
 
     pub(super) fn feed(&mut self, input: Input) {
+        let input = match input {
+            Input::Key(k) => {
+                let jumps = matches!(self.map_mode(), Some(MapMode::Normal | MapMode::Visual));
+                match crate::keys::plain(k, jumps) {
+                    Some(k) => Input::Key(k),
+                    None => return,
+                }
+            }
+            paste => paste,
+        };
         self.hover = None;
         if self.git_menu.is_some() {
             return self.git_menu_input(input);

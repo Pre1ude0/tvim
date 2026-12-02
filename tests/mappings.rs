@@ -169,3 +169,25 @@ fn held_keys_go_through_once_timeoutlen_is_up() {
     assert_eq!(tvim.editor.text(), "j");
     assert!(!tvim.editor.mapping_pending());
 }
+
+#[test]
+fn keys_only_some_terminals_send_can_be_mapped() {
+    use tinsel::app::{Mods, NamedKey};
+    let shift_enter = tinsel::app::Key::Mod(Mods::SHIFT, NamedKey::Enter);
+    let mut e = ed("one\ntwo\nthree");
+    e.keys(&parse(":nnoremap <lt>S-CR> dd<CR>"));
+    e.key(shift_enter);
+    assert_eq!(e.text(), "two\nthree");
+    e.keys(&parse(":nunmap <lt>S-CR><CR>"));
+    e.key(shift_enter);
+    assert_eq!(e.cursor().row, 1, "unmapped, it's Enter");
+    let mut e = ed("ab");
+    e.keys(&parse(":nnoremap <lt>C-S-x> x<CR>"));
+    e.key(tinsel::app::Key::Chord(Mods::CTRL | Mods::SHIFT, 'x'));
+    assert_eq!(e.text(), "b");
+    assert_eq!(
+        t("a", "i<C-i><C-m>b<Esc>"),
+        t("a", "i<Tab><CR>b<Esc>"),
+        "Tab and Enter, typing"
+    );
+}

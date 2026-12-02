@@ -6,17 +6,30 @@ pub fn parse(spec: &str) -> Vec<Key> {
 }
 
 /// A key as vim takes it: alt and a key is esc then the key, as terminals have always sent
-/// it (so alt-j leaves insert mode and moves down), Ctrl-[ is esc, and any other modifier is
-/// let go. Alt-j and Alt-k in normal and visual mode are the exception, as `Editor::takes_alt`
-/// says.
+/// it (so alt-j leaves insert mode and moves down), and Ctrl-[ is esc. Alt-j and Alt-k in
+/// normal and visual mode are the exception, as `Editor::takes_alt` says. Other modifiers
+/// are kept for mappings to see, and let go by `plain` after.
 pub fn as_vim(key: Key) -> (Option<Key>, Key) {
     match key {
         Key::Alt(c) => (Some(Key::Esc), Key::Char(c)),
         Key::Mod(Mods::ALT, k @ (NamedKey::Backspace | NamedKey::Enter | NamedKey::Tab)) => (Some(Key::Esc), k.into()),
-        Key::Mod(_, k) => (None, k.into()),
         Key::Chord(Mods::CTRL, '[') => (None, Key::Esc),
         other => (None, other),
     }
+}
+
+/// A key as the modes take it, after mappings: modifiers on named keys are dropped, Ctrl-Shift
+/// and a letter is Ctrl and the letter, and Ctrl-m is Enter. Ctrl-i is Tab unless `jumps`.
+/// Any other Ctrl chord is None.
+pub fn plain(key: Key, jumps: bool) -> Option<Key> {
+    Some(match key {
+        Key::Mod(_, k) => k.into(),
+        Key::Chord(m, c) if m.ctrl() && c.is_ascii_alphabetic() => plain(Key::Ctrl(c), jumps)?,
+        Key::Chord(..) => return None,
+        Key::Ctrl('m') => Key::Enter,
+        Key::Ctrl('i') if !jumps => Key::Tab,
+        other => other,
+    })
 }
 
 pub fn show(key: Key) -> String {
@@ -62,10 +75,26 @@ mod tests {
             as_vim(Key::Mod(Mods::ALT, NamedKey::Backspace)),
             (Some(Key::Esc), Key::Backspace)
         );
-        assert_eq!(as_vim(Key::Mod(Mods::CTRL, NamedKey::Left)), (None, Key::Left));
+        assert_eq!(
+            as_vim(Key::Mod(Mods::CTRL, NamedKey::Left)),
+            (None, Key::Mod(Mods::CTRL, NamedKey::Left))
+        );
         assert_eq!(as_vim(Key::Chord(Mods::CTRL, '[')), (None, Key::Esc));
         assert_eq!(as_vim(Key::Ctrl('r')), (None, Key::Ctrl('r')));
         assert_eq!(as_vim(Key::BackTab), (None, Key::BackTab));
+    }
+
+    #[test]
+    fn keys_only_kitty_sends_come_to_what_others_send() {
+        assert_eq!(plain(Key::Mod(Mods::SHIFT, NamedKey::Enter), false), Some(Key::Enter));
+        assert_eq!(
+            plain(Key::Chord(Mods::CTRL | Mods::SHIFT, 'a'), false),
+            Some(Key::Ctrl('a'))
+        );
+        assert_eq!(plain(Key::Chord(Mods::CTRL, '1'), false), None);
+        assert_eq!(plain(Key::Ctrl('m'), true), Some(Key::Enter));
+        assert_eq!(plain(Key::Ctrl('i'), false), Some(Key::Tab));
+        assert_eq!(plain(Key::Ctrl('i'), true), Some(Key::Ctrl('i')));
     }
 
     #[test]
