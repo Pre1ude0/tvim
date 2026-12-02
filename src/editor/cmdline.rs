@@ -65,7 +65,7 @@ impl Editor {
         };
         if let Some(key) = edit {
             let mut line = TextInput::new().word(is_word);
-            line.focus(true);
+            line.set_focused(true);
             line.set_value(&self.cmd.text);
             line.set_cursor(self.cmd.cursor);
             line.edit(&tinsel::app::Event::Key(key));

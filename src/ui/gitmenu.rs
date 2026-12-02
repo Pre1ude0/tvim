@@ -32,7 +32,7 @@ pub(super) fn draw(m: &GitMenu, frame: &mut Frame, c: &Colors) -> Option<(usize,
     let t = frame.time();
     // the spinners turn while git works
     if m.working() {
-        frame.animate_at(SPIN_FPS);
+        frame.animate_fps(SPIN_FPS);
     }
     let width = area.width.saturating_sub(6).clamp(24, 132);
     let height = area.height.saturating_sub(4).clamp(8, 34);

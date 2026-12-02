@@ -319,7 +319,7 @@ fn constellation(e: &Editor, frame: &mut Frame, area: Rect, accent: Rgb, c: &Col
     } else {
         [palette::BERRY, palette::ROSE, palette::SHINE]
     };
-    frame.animate_at(super::TWINKLE_FPS);
+    frame.animate_fps(super::TWINKLE_FPS);
     let t = frame.ambient_time();
     for i in 0..n {
         let tw = twinkle(i, n, t);

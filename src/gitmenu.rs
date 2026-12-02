@@ -668,7 +668,7 @@ impl GitMenu {
         if kind == Typing::Command {
             input = input.with_history(History::from(self.history.clone()).limit(100));
         }
-        input.focus(true);
+        input.set_focused(true);
         self.typing = Some((kind, input));
     }
 

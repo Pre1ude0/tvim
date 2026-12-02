@@ -2002,7 +2002,7 @@ fn sparkles(frame: &mut Frame, area: Rect, clock: f64, density: f32) {
     if area.width == 0 || area.height == 0 {
         return;
     }
-    frame.animate_at(TWINKLE_FPS);
+    frame.animate_fps(TWINKLE_FPS);
     let mut sky = Frame::new(area.width, area.height).at(clock);
     sky.render(sky.area(), Sparkles::new().density(density).wandering());
     for (i, line) in sky.snapshot().lines().iter().enumerate() {
