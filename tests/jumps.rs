@@ -157,3 +157,16 @@ fn a_closed_file_that_cant_be_read_is_passed_over() {
         e.message()
     );
 }
+
+#[test]
+fn tab_is_its_own_key_once_the_terminal_tells_it_from_ctrl_i() {
+    let mut e = ed(LINES);
+    e.keys(&parse("G<C-o><C-i><C-o>"));
+    assert_eq!(e.cursor().row, 0);
+    e.keys(&parse("<Tab>"));
+    assert!(
+        e.explorer_focused(),
+        "Tab opens the sidebar, with a jump to go forward to"
+    );
+    assert_eq!(e.cursor().row, 0);
+}

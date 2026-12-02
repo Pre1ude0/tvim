@@ -48,6 +48,7 @@ impl Editor {
             self.resolve_mappings(true);
             return self.feed(input);
         };
+        self.keys_told_apart |= crate::keys::told_apart(key);
         if self.noremap > 0 || self.replaying || self.maps.is_empty() {
             return self.feed(Input::Key(key));
         }

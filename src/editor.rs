@@ -655,6 +655,8 @@ pub struct Editor {
     from_map: usize,
     // above zero while keys are fed as they are, past any mapping
     pub(crate) noremap: usize,
+    // set once the terminal sends a key only the kitty protocol can, so Tab isn't Ctrl-i
+    keys_told_apart: bool,
     pub(crate) file: FileInfo,
     pub options: Options,
     pub(crate) top: Cell<usize>,
@@ -768,6 +770,7 @@ impl Editor {
             map_depth: 0,
             from_map: 0,
             noremap: 0,
+            keys_told_apart: false,
             file: FileInfo {
                 final_newline: true,
                 ..FileInfo::default()

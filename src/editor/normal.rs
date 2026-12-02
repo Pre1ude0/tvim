@@ -227,8 +227,8 @@ impl Editor {
             Key::Ctrl('z') => self.effects.push(Effect::Suspend),
             Key::Ctrl('o') => self.jump_older(n),
             Key::Ctrl('i') => self.jump_newer(n),
-            // a terminal sends Tab for Ctrl-i
-            Key::Tab if self.jumps.has_newer() => self.jump_newer(n),
+            // a terminal sends Tab for Ctrl-i, unless it's told us it can tell them apart
+            Key::Tab if !self.keys_told_apart && self.jumps.has_newer() => self.jump_newer(n),
             Key::Tab => self.tab_focus(),
             Key::Ctrl('p') => self.find_files(None),
             // terminals often keep Ctrl-q for themselves
