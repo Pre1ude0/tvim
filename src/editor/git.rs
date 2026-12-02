@@ -80,10 +80,7 @@ impl Editor {
             || !self.pending.is_empty()
             || self.explorer_focused()
             || self.preview_focused()
-            || self.finder.is_some()
-            || self.menu.is_some()
-            || self.grep.is_some()
-            || self.git_menu.is_some()
+            || self.overlay_open()
             || self.is_blank_slate();
         if !self.options.gitlens || quiet {
             return None;

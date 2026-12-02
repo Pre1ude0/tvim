@@ -566,9 +566,7 @@ fn draw_with(e: &Editor, frame: &mut Frame, hints: bool) {
         || signature.is_some()
         || menu.is_some()
         || hover.is_some()
-        || e.finder().is_some()
-        || e.grep_picker().is_some()
-        || e.git_menu().is_some()
+        || e.overlay_open()
         || hints && !e.explorer_focused() && overlays::hints_for(e).is_some();
     for (room, image) in PICTURES.with(|p| std::mem::take(&mut *p.borrow_mut())) {
         if !covered {
