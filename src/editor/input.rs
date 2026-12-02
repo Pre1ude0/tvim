@@ -18,6 +18,11 @@ impl Editor {
         self.noremap -= 1;
     }
 
+    /// Whether a picker, a menu or the git menu is open and takes the keys.
+    pub fn overlay_open(&self) -> bool {
+        self.git_menu.is_some() || self.menu.is_some() || self.finder.is_some() || self.grep.is_some()
+    }
+
     /// Whether alt and `key` comes to the editor as it is, rather than as esc and the key:
     /// Alt-j and Alt-k move lines in the text in normal and visual mode, with nothing typed
     /// before them, and everywhere else alt is esc as usual.
@@ -25,10 +30,7 @@ impl Editor {
         matches!(key, Key::Alt('j' | 'k'))
             && (self.mode == Mode::Normal || self.mode.is_visual())
             && self.pending.is_empty()
-            && self.git_menu.is_none()
-            && self.menu.is_none()
-            && self.finder.is_none()
-            && self.grep.is_none()
+            && !self.overlay_open()
             && !self.explorer_focused()
             && !self.previews.contains_key(&self.focus)
     }
@@ -64,8 +66,7 @@ impl Editor {
     }
 
     pub(super) fn map_mode(&self) -> Option<MapMode> {
-        let overlay = self.git_menu.is_some() || self.menu.is_some() || self.finder.is_some() || self.grep.is_some();
-        if overlay || self.explorer_focused() && self.mode != Mode::Command {
+        if self.overlay_open() || self.explorer_focused() && self.mode != Mode::Command {
             return None;
         }
         let fresh = crate::command::awaits_command(&self.pending);
