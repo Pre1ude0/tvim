@@ -323,6 +323,22 @@ impl Explorer {
         Action::Nothing
     }
 
+    /// A click on row `index`: a file opens, a folder opens or closes.
+    pub fn click(&mut self, index: usize) -> Action {
+        if index >= self.rows.len() {
+            return Action::Nothing;
+        }
+        self.filtering = false;
+        self.selected = index;
+        self.activate(true)
+    }
+
+    /// Moves the selection `by` rows, staying in the list.
+    pub fn move_by(&mut self, by: isize) {
+        let last = self.rows.len().saturating_sub(1);
+        self.selected = self.selected.saturating_add_signed(by).min(last);
+    }
+
     pub fn top(&self, rows: usize) -> usize {
         self.top
             .set(self.top.get().min(self.rows.len().saturating_sub(rows.max(1))));
