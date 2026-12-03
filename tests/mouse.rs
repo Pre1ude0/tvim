@@ -118,6 +118,21 @@ fn windows_are_clicked_into_and_the_line_between_dragged() {
 }
 
 #[test]
+fn a_click_on_a_tab_switches_to_that_file() {
+    let dir = temp("mouse-tabs");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("first.txt"), "1\n").unwrap();
+    std::fs::write(dir.join("second.txt"), "2\n").unwrap();
+    let mut e = Editor::open(&dir.join("first.txt")).unwrap();
+    e.keys(&parse(&format!(":e {}<CR>", dir.join("second.txt").display())));
+    let mut t = Tvim::new(e);
+    assert_eq!(t.editor.text(), "2");
+    let at = find(&shown(&t), "first.txt");
+    mouse(&mut t, MouseKind::Click, at);
+    assert_eq!(t.editor.text(), "1");
+}
+
+#[test]
 fn the_wheel_stops_with_the_last_line_at_the_bottom() {
     let lines: Vec<String> = (1..=100).map(|n| format!("line {n}")).collect();
     let mut t = Tvim::new(ed(&lines.join("\n")));
@@ -164,6 +179,23 @@ fn a_click_in_insert_mode_leaves_what_was_offered_behind() {
         "nothing taken between the word and the click:\n{}",
         t.editor.text()
     );
+}
+
+#[test]
+fn a_click_on_a_tab_in_insert_mode_finishes_the_insert() {
+    let dir = temp("mouse-tabs-insert");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("first.txt"), "1\n").unwrap();
+    std::fs::write(dir.join("second.txt"), "2\n").unwrap();
+    let mut e = Editor::open(&dir.join("first.txt")).unwrap();
+    e.keys(&parse(&format!(":e {}<CR>", dir.join("second.txt").display())));
+    let mut t = Tvim::new(e);
+    t.editor.keys(&parse("ihi "));
+    let at = find(&shown(&t), "first.txt");
+    mouse(&mut t, MouseKind::Click, at);
+    assert_eq!(t.editor.mode(), Mode::Normal);
+    t.editor.keys(&parse("."));
+    assert_eq!(t.editor.text(), "hi 1", "the insert is there for . to repeat");
 }
 
 #[test]

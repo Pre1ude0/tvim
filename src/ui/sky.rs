@@ -229,13 +229,19 @@ fn draw_top(e: &Editor, frame: &mut Frame, row: Rect, start: usize, lit: Rgb, c:
         return;
     }
     let mut line = String::new();
+    let mut x = start;
     if first > 0 {
         line.push_str(&paint(palette::MUTED, "‹ "));
+        x += 2;
     }
     for (i, tab) in names.iter().enumerate().take(last + 1).skip(first) {
         if i > first {
             line.push_str(&sep);
+            x += 5;
         }
+        let w = tinsel::text::width(&tab.name) + 2 + if tab.modified { 2 } else { 0 };
+        super::mouse::tab(i, Rect::new(x, row.y, w.min((start + room).saturating_sub(x)), 1));
+        x += w;
         line.push_str(&if tab.current {
             format!("{} {}", bold(&paint(lit, "✶")), bold(&paint(palette::TEXT, &tab.name)))
         } else {

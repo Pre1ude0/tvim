@@ -17,6 +17,8 @@ pub(super) struct Hits {
     // each window's whole rect, by its id, and the part its text is drawn in
     windows: Vec<(usize, Rect)>,
     texts: Vec<(usize, Rect)>,
+    // where each open file's tab is, by its index
+    tabs: Vec<(usize, Rect)>,
 }
 
 thread_local! {
@@ -33,6 +35,10 @@ pub(super) fn window(id: usize, rect: Rect) {
 
 pub(super) fn text(id: usize, body: Rect) {
     HITS.with(|h| h.borrow_mut().texts.push((id, body)));
+}
+
+pub(super) fn tab(index: usize, rect: Rect) {
+    HITS.with(|h| h.borrow_mut().tabs.push((index, rect)));
 }
 
 /// What the mouse is holding between a press and its release.
@@ -85,6 +91,10 @@ pub(super) fn handle(e: &mut Editor, m: &Mouse, held: Option<Drag>) -> Option<Dr
 }
 
 fn press(e: &mut Editor, hits: &Hits, x: usize, y: usize) -> Option<Drag> {
+    if let Some(&(index, _)) = hits.tabs.iter().find(|(_, r)| r.contains(x, y)) {
+        e.click_tab(index);
+        return None;
+    }
     // the line right of a window, or the title along the top of the one below another
     for &(id, r) in &hits.windows {
         if x == r.x + r.width && (r.y..r.y + r.height).contains(&y) {

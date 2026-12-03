@@ -88,6 +88,15 @@ impl Editor {
         self.fit_screen();
     }
 
+    /// A click on open file `index` in the tabs along the top.
+    pub fn click_tab(&mut self, index: usize) {
+        self.hover = None;
+        self.explorer_focused = false;
+        self.leave_visual_if_any();
+        self.leave_insert_by_mouse();
+        self.switch_to(index);
+    }
+
     /// Whether an overlay or the : line is open, which the mouse leaves alone.
     pub fn covered(&self) -> bool {
         self.overlay_open() || matches!(self.mode, Mode::Command | Mode::Search)
