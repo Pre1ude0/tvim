@@ -133,6 +133,24 @@ fn a_click_on_a_tab_switches_to_that_file() {
 }
 
 #[test]
+fn a_click_in_the_sidebar_opens_what_it_lands_on() {
+    let root = temp("mouse-side");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("sub")).unwrap();
+    std::fs::write(root.join("a.rs"), "fn a() {}\n").unwrap();
+    std::fs::write(root.join("sub/inner.txt"), "inside\n").unwrap();
+    let mut e = Editor::new();
+    e.explore(&tvim::paths::canonical(&root).unwrap());
+    let mut t = Tvim::new(e);
+    let at = find(&shown(&t), "sub");
+    mouse(&mut t, MouseKind::Click, at);
+    let at = find(&shown(&t), "inner.txt");
+    mouse(&mut t, MouseKind::Click, at);
+    assert_eq!(t.editor.text(), "inside");
+    assert!(!t.editor.explorer_focused(), "the file has the keys");
+}
+
+#[test]
 fn the_wheel_stops_with_the_last_line_at_the_bottom() {
     let lines: Vec<String> = (1..=100).map(|n| format!("line {n}")).collect();
     let mut t = Tvim::new(ed(&lines.join("\n")));

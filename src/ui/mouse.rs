@@ -17,6 +17,8 @@ pub(super) struct Hits {
     // each window's whole rect, by its id, and the part its text is drawn in
     windows: Vec<(usize, Rect)>,
     texts: Vec<(usize, Rect)>,
+    // the sidebar's list, and the row of it at the top
+    sidebar: Option<(Rect, usize)>,
     // where each open file's tab is, by its index
     tabs: Vec<(usize, Rect)>,
 }
@@ -35,6 +37,10 @@ pub(super) fn window(id: usize, rect: Rect) {
 
 pub(super) fn text(id: usize, body: Rect) {
     HITS.with(|h| h.borrow_mut().texts.push((id, body)));
+}
+
+pub(super) fn sidebar(list: Rect, top: usize) {
+    HITS.with(|h| h.borrow_mut().sidebar = Some((list, top)));
 }
 
 pub(super) fn tab(index: usize, rect: Rect) {
@@ -76,7 +82,9 @@ pub(super) fn handle(e: &mut Editor, m: &Mouse, held: Option<Drag>) -> Option<Dr
         },
         MouseKind::ScrollUp | MouseKind::ScrollDown => {
             let by = if m.kind == MouseKind::ScrollUp { -WHEEL } else { WHEEL };
-            if let Some(&(id, _)) = hits.windows.iter().find(|(_, r)| r.contains(x, y)) {
+            if hits.sidebar.is_some_and(|(list, _)| list.contains(x, y)) {
+                e.scroll_sidebar(by);
+            } else if let Some(&(id, _)) = hits.windows.iter().find(|(_, r)| r.contains(x, y)) {
                 if e.explorer_focused() {
                     e.scroll_window_by_mouse(id, by);
                 } else {
@@ -93,6 +101,10 @@ pub(super) fn handle(e: &mut Editor, m: &Mouse, held: Option<Drag>) -> Option<Dr
 fn press(e: &mut Editor, hits: &Hits, x: usize, y: usize) -> Option<Drag> {
     if let Some(&(index, _)) = hits.tabs.iter().find(|(_, r)| r.contains(x, y)) {
         e.click_tab(index);
+        return None;
+    }
+    if let Some((list, top)) = hits.sidebar.filter(|(list, _)| list.contains(x, y)) {
+        e.click_sidebar(top + y - list.y);
         return None;
     }
     // the line right of a window, or the title along the top of the one below another

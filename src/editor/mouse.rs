@@ -3,6 +3,7 @@
 
 use super::{Editor, Mode};
 use crate::buffer::Pos;
+use crate::explorer::Action;
 
 impl Editor {
     /// Window `id` takes the keys from wherever they were going: the sidebar, or another
@@ -86,6 +87,31 @@ impl Editor {
         let area = self.region();
         self.layout.resize(area, id, across, by);
         self.fit_screen();
+    }
+
+    /// A click on row `index` of the sidebar's list: a file opens, a folder opens or closes.
+    pub fn click_sidebar(&mut self, index: usize) {
+        self.hover = None;
+        self.leave_visual_if_any();
+        self.leave_insert_by_mouse();
+        let Some(x) = self.explorer.as_mut() else { return };
+        self.explorer_focused = true;
+        match x.click(index) {
+            Action::Open(path) => {
+                if self.open_or_report(&path) {
+                    self.explorer_focused = false;
+                }
+            }
+            Action::Error(e) => self.error(e),
+            _ => {}
+        }
+    }
+
+    /// Moves the sidebar's selection `by` rows.
+    pub fn scroll_sidebar(&mut self, by: isize) {
+        if let Some(x) = self.explorer.as_mut() {
+            x.move_by(by);
+        }
     }
 
     /// A click on open file `index` in the tabs along the top.
