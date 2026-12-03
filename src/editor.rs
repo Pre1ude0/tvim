@@ -635,6 +635,8 @@ pub struct Editor {
     // what the server said about the cursor's place, shown until the next key
     hover: Option<String>,
     pub(crate) menu: Option<(crate::menu::Menu, Choosing)>,
+    // Space p, and the keys each item types
+    palette: Option<(tinsel::app::Palette, Vec<crate::palette::Item>)>,
     pub(crate) quickfix: Option<crate::quickfix::Quickfix>,
     multi: Option<multi::Multi>,
     // the word list for spelling, None until it's wanted, and inside None if there's none
@@ -758,6 +760,7 @@ impl Editor {
             languages: Languages::default(),
             hover: None,
             menu: None,
+            palette: None,
             quickfix: None,
             multi: None,
             dictionary: RefCell::new(None),

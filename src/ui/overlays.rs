@@ -830,6 +830,7 @@ pub(super) fn hints_for(e: &Editor) -> Option<(String, Vec<(String, String)>)> {
                 ("S", "symbols in the project"),
                 ("x", "problems in open files"),
                 ("u", "undo history"),
+                ("p", "everything, by name"),
             ]),
         ),
         " h" => (

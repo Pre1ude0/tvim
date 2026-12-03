@@ -261,6 +261,15 @@ pub(crate) fn in_theme_menu(m: tinsel::app::Menu) -> tinsel::app::Menu {
     m.background(c.bar).highlight(c.picked).accent(palette::ROSE)
 }
 
+/// tinsel's palette in the colours of tvim's own pickers, without fading what's behind.
+pub(crate) fn in_theme_palette(p: tinsel::app::Palette) -> tinsel::app::Palette {
+    let c = colors();
+    p.background(c.bar)
+        .highlight(c.picked)
+        .accent(palette::ROSE)
+        .fade(false)
+}
+
 const LILAC: Rgb = Rgb(196, 166, 238);
 const BLUE: Rgb = Rgb(141, 182, 242);
 const PEACH: Rgb = Rgb(246, 184, 150);
@@ -596,6 +605,10 @@ fn draw_with(e: &Editor, frame: &mut Frame, hints: bool) {
     if let Some((x, y, shape)) = cursor {
         frame.set_cursor(x, y, shape);
         frame.set_cursor_color(mode_color(e.mode()));
+    }
+    // drawn last, so it's on top and sets the cursor
+    if let Some(p) = e.palette() {
+        frame.render(frame.area(), p);
     }
 }
 

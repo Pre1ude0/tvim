@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use tinsel::app::Key;
+use tinsel::app::{Choice, Event, Key, Palette};
 
 use super::{Editor, Input, Mode, cwd, dir_of, listed};
 use crate::buffer::Pos;
@@ -9,6 +9,47 @@ use crate::finder::{Finder, Pick};
 use crate::grep::{Grep, Jump};
 
 impl Editor {
+    /// Space p: the command palette.
+    pub fn open_palette(&mut self) {
+        self.reset_for_picker();
+        let items = crate::palette::items();
+        let mut palette = Palette::new(items.iter().map(|i| i.label.clone()))
+            .placeholder("what to do")
+            .title("everything")
+            .footer("↑↓ choose · enter run · esc close");
+        for (n, item) in items.iter().enumerate() {
+            palette = palette.hint(n, item.hint.clone());
+        }
+        self.palette = Some((crate::ui::in_theme_palette(palette), items));
+    }
+
+    pub fn palette(&self) -> Option<&Palette> {
+        self.palette.as_ref().map(|(p, _)| p)
+    }
+
+    pub(super) fn palette_input(&mut self, input: Input) {
+        let event = match input {
+            Input::Key(k) => Event::Key(k),
+            Input::Paste(text) => Event::Paste(text),
+        };
+        self.palette_event(&event);
+    }
+
+    fn palette_event(&mut self, event: &Event) {
+        let Some((palette, items)) = self.palette.as_mut() else {
+            return;
+        };
+        match palette.handle(event) {
+            None => {}
+            Some(Choice::Picked(i)) => {
+                let keys = items[i].keys.clone();
+                self.palette = None;
+                self.keys_noremap(&crate::keys::parse(&keys));
+            }
+            Some(_) => self.palette = None,
+        }
+    }
+
     pub fn grep_picker(&self) -> Option<&Grep> {
         self.grep.as_ref()
     }

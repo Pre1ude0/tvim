@@ -146,6 +146,7 @@ impl Editor {
             'x' => self.list_problems(),
             'S' => self.symbols(Some("")),
             'u' => self.list_history(),
+            'p' => self.open_palette(),
             _ => self.grep(None),
         }
     }

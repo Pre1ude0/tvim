@@ -18,9 +18,13 @@ impl Editor {
         self.noremap -= 1;
     }
 
-    /// Whether a picker, a menu or the git menu is open and takes the keys.
+    /// Whether a picker, a menu, the palette or the git menu is open and takes the keys.
     pub fn overlay_open(&self) -> bool {
-        self.git_menu.is_some() || self.menu.is_some() || self.finder.is_some() || self.grep.is_some()
+        self.git_menu.is_some()
+            || self.menu.is_some()
+            || self.palette.is_some()
+            || self.finder.is_some()
+            || self.grep.is_some()
     }
 
     /// Whether alt and `key` comes to the editor as it is, rather than as esc and the key:
@@ -162,6 +166,9 @@ impl Editor {
         }
         if self.menu.is_some() {
             return self.menu_input(input);
+        }
+        if self.palette.is_some() {
+            return self.palette_input(input);
         }
         if self.finder.is_some() {
             return self.finder_input(input);
