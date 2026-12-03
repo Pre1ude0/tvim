@@ -81,6 +81,13 @@ impl Editor {
         self.explorer_focused = sidebar;
     }
 
+    /// Grows window `id` by `by` cells and shrinks the one right of or below it.
+    pub fn resize_by_mouse(&mut self, id: usize, across: bool, by: isize) {
+        let area = self.region();
+        self.layout.resize(area, id, across, by);
+        self.fit_screen();
+    }
+
     /// Whether an overlay or the : line is open, which the mouse leaves alone.
     pub fn covered(&self) -> bool {
         self.overlay_open() || matches!(self.mode, Mode::Command | Mode::Search)

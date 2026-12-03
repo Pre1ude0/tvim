@@ -85,6 +85,39 @@ fn the_wheel_scrolls() {
 }
 
 #[test]
+fn windows_are_clicked_into_and_the_line_between_dragged() {
+    let mut e = ed("left\n");
+    e.keys(&parse(":vs<CR>"));
+    let mut t = Tvim::new(e);
+    assert_eq!(t.editor.window_index(), 0);
+    let screen = shown(&t);
+    let (x, y) = find(&screen, "left");
+    let right = screen[y][..]
+        .chars()
+        .skip(x + 4)
+        .collect::<String>()
+        .find("left")
+        .unwrap()
+        + x
+        + 4;
+    mouse(&mut t, MouseKind::Click, (right, y));
+    assert_eq!(t.editor.window_index(), 1, "the right window has the keys");
+
+    // the line between them, on the row where the text is
+    let line = screen[y].chars().position(|c| c == '│').expect("a line between");
+    mouse(&mut t, MouseKind::Click, (line, y));
+    mouse(&mut t, MouseKind::Drag, (line - 10, y));
+    mouse(&mut t, MouseKind::Release, (line - 10, y));
+    let after = shown(&t);
+    assert_eq!(
+        after[y].chars().position(|c| c == '│'),
+        Some(line - 10),
+        "{}",
+        after.join("\n")
+    );
+}
+
+#[test]
 fn the_wheel_stops_with_the_last_line_at_the_bottom() {
     let lines: Vec<String> = (1..=100).map(|n| format!("line {n}")).collect();
     let mut t = Tvim::new(ed(&lines.join("\n")));
@@ -188,4 +221,27 @@ fn a_click_into_another_window_in_insert_mode_finishes_the_insert() {
     assert_eq!(t.editor.text(), "lefthi");
     t.editor.keys(&parse("."));
     assert_eq!(t.editor.text(), "lefthihi", "the insert is there for . to repeat");
+}
+
+#[test]
+fn the_title_of_the_lower_window_drags_the_line_between() {
+    let mut e = ed("top");
+    e.keys(&parse(":sp<CR>"));
+    let mut t = Tvim::new(e);
+    let rows = |screen: &[String]| -> Vec<usize> {
+        screen
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| l.contains("top"))
+            .map(|(y, _)| y)
+            .collect()
+    };
+    let before = rows(&shown(&t));
+    assert_eq!(before.len(), 2, "two windows");
+    let title = before[1] - 1;
+    mouse(&mut t, MouseKind::Click, (10, title));
+    mouse(&mut t, MouseKind::Drag, (10, title - 3));
+    mouse(&mut t, MouseKind::Release, (10, title - 3));
+    let screen = shown(&t);
+    assert_eq!(rows(&screen), [before[0], before[1] - 3], "{}", screen.join("\n"));
 }

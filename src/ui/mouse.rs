@@ -40,6 +40,8 @@ pub(super) fn text(id: usize, body: Rect) {
 pub(super) enum Drag {
     // selecting text in the window with the keys, drawn at this rect
     Text(Rect),
+    // the line after window `id`, side by side if `across`, last seen at `at`
+    Divider { id: usize, across: bool, at: usize },
 }
 
 /// Sends `m` to whatever's under it, and returns what's held for the drags that follow.
@@ -60,6 +62,11 @@ pub(super) fn handle(e: &mut Editor, m: &Mouse, held: Option<Drag>) -> Option<Dr
                 }
                 held
             }
+            Drag::Divider { id, across, at } => {
+                let now = if across { x } else { y };
+                e.resize_by_mouse(id, across, now as isize - at as isize);
+                Some(Drag::Divider { id, across, at: now })
+            }
         },
         MouseKind::ScrollUp | MouseKind::ScrollDown => {
             let by = if m.kind == MouseKind::ScrollUp { -WHEEL } else { WHEEL };
@@ -78,7 +85,28 @@ pub(super) fn handle(e: &mut Editor, m: &Mouse, held: Option<Drag>) -> Option<Dr
 }
 
 fn press(e: &mut Editor, hits: &Hits, x: usize, y: usize) -> Option<Drag> {
-    let &(id, _) = hits.windows.iter().find(|(_, r)| r.contains(x, y))?;
+    // the line right of a window, or the title along the top of the one below another
+    for &(id, r) in &hits.windows {
+        if x == r.x + r.width && (r.y..r.y + r.height).contains(&y) {
+            return Some(Drag::Divider {
+                id,
+                across: true,
+                at: x,
+            });
+        }
+    }
+    let &(id, r) = hits.windows.iter().find(|(_, r)| r.contains(x, y))?;
+    let above = hits
+        .windows
+        .iter()
+        .find(|(_, a)| a.y + a.height == r.y && a.x < r.x + r.width && r.x < a.x + a.width);
+    if let Some(&(above, _)) = above.filter(|_| y == r.y) {
+        return Some(Drag::Divider {
+            id: above,
+            across: false,
+            at: y,
+        });
+    }
     e.focus_by_mouse(id);
     let body = hits.texts.iter().find(|(t, b)| *t == id && b.contains(x, y))?.1;
     e.click(pos_at(e, body, x, y)?);

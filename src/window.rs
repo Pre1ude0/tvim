@@ -186,7 +186,7 @@ impl Node {
         }
     }
 
-    fn resize(&mut self, r: Rect, id: usize, across: bool, by: isize) -> bool {
+    pub(crate) fn resize(&mut self, r: Rect, id: usize, across: bool, by: isize) -> bool {
         let Node::Split { across: a, kids } = self else {
             return false;
         };
