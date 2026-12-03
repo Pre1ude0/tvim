@@ -26,6 +26,7 @@ pub mod mapping;
 pub mod menu;
 pub mod motion;
 pub mod object;
+pub mod palette;
 pub mod paths;
 mod preview;
 pub mod quickfix;
