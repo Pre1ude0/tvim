@@ -25,7 +25,9 @@ pub(super) fn draw(e: &Editor, frame: &mut Frame, c: &Colors) -> Drawn {
     let side_width = match e.explorer() {
         None => 0,
         Some(_) if panes.width < 56 => panes.width,
-        Some(_) => (panes.width / 4).clamp(26, 38),
+        Some(_) => e
+            .sidebar_width()
+            .map_or((panes.width / 4).clamp(26, 38), |w| w.clamp(16, panes.width - 30)),
     };
     // a full-width sidebar has nothing to be ruled off from
     let ruled = side_width > 0 && side_width < panes.width;
@@ -48,6 +50,7 @@ pub(super) fn draw(e: &Editor, frame: &mut Frame, c: &Colors) -> Drawn {
         }
     }
     if ruled {
+        super::mouse::sidebar_edge(column.x - 1);
         let rule = paint(c.faint, "┊");
         for y in panes.y..panes.y + panes.height {
             frame.print(Rect::new(column.x - 1, y, 1, 1), 0, &rule);

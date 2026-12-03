@@ -660,6 +660,8 @@ pub struct Editor {
     pub(crate) noremap: usize,
     // set once the terminal sends a key only the kitty protocol can, so Tab isn't Ctrl-i
     keys_told_apart: bool,
+    // how wide the sidebar was dragged to, if it was
+    sidebar_width: Option<usize>,
     pub(crate) file: FileInfo,
     pub options: Options,
     pub(crate) top: Cell<usize>,
@@ -775,6 +777,7 @@ impl Editor {
             from_map: 0,
             noremap: 0,
             keys_told_apart: false,
+            sidebar_width: None,
             file: FileInfo {
                 final_newline: true,
                 ..FileInfo::default()

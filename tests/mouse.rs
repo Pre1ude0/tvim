@@ -151,6 +151,22 @@ fn a_click_in_the_sidebar_opens_what_it_lands_on() {
 }
 
 #[test]
+fn the_sidebar_is_as_wide_as_its_edge_is_dragged() {
+    let root = temp("mouse-edge");
+    std::fs::create_dir_all(&root).unwrap();
+    let mut e = Editor::new();
+    e.explore(&root);
+    let mut t = Tvim::new(e);
+    let screen = shown(&t);
+    let edge = screen[2].chars().position(|c| c == '┊').expect("ruled off");
+    mouse(&mut t, MouseKind::Click, (edge, 2));
+    mouse(&mut t, MouseKind::Drag, (edge + 6, 2));
+    mouse(&mut t, MouseKind::Release, (edge + 6, 2));
+    let after = shown(&t);
+    assert_eq!(after[2].chars().position(|c| c == '┊'), Some(edge + 6));
+}
+
+#[test]
 fn the_wheel_stops_with_the_last_line_at_the_bottom() {
     let lines: Vec<String> = (1..=100).map(|n| format!("line {n}")).collect();
     let mut t = Tvim::new(ed(&lines.join("\n")));

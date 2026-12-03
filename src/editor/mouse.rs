@@ -123,6 +123,16 @@ impl Editor {
         self.switch_to(index);
     }
 
+    /// The sidebar's edge was dragged to column `x`.
+    pub fn set_sidebar_width(&mut self, x: usize) {
+        self.sidebar_width = Some(x + 1);
+    }
+
+    /// How wide the sidebar was dragged to be, if it was.
+    pub fn sidebar_width(&self) -> Option<usize> {
+        self.sidebar_width
+    }
+
     /// Whether an overlay or the : line is open, which the mouse leaves alone.
     pub fn covered(&self) -> bool {
         self.overlay_open() || matches!(self.mode, Mode::Command | Mode::Search)

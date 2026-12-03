@@ -19,6 +19,8 @@ pub(super) struct Hits {
     texts: Vec<(usize, Rect)>,
     // the sidebar's list, and the row of it at the top
     sidebar: Option<(Rect, usize)>,
+    // the column of the rule between the sidebar and the text
+    sidebar_edge: Option<usize>,
     // where each open file's tab is, by its index
     tabs: Vec<(usize, Rect)>,
 }
@@ -43,6 +45,10 @@ pub(super) fn sidebar(list: Rect, top: usize) {
     HITS.with(|h| h.borrow_mut().sidebar = Some((list, top)));
 }
 
+pub(super) fn sidebar_edge(x: usize) {
+    HITS.with(|h| h.borrow_mut().sidebar_edge = Some(x));
+}
+
 pub(super) fn tab(index: usize, rect: Rect) {
     HITS.with(|h| h.borrow_mut().tabs.push((index, rect)));
 }
@@ -54,6 +60,8 @@ pub(super) enum Drag {
     Text(Rect),
     // the line after window `id`, side by side if `across`, last seen at `at`
     Divider { id: usize, across: bool, at: usize },
+    // the rule between the sidebar and the text
+    Sidebar,
 }
 
 /// Sends `m` to whatever's under it, and returns what's held for the drags that follow.
@@ -79,6 +87,10 @@ pub(super) fn handle(e: &mut Editor, m: &Mouse, held: Option<Drag>) -> Option<Dr
                 e.resize_by_mouse(id, across, now as isize - at as isize);
                 Some(Drag::Divider { id, across, at: now })
             }
+            Drag::Sidebar => {
+                e.set_sidebar_width(x);
+                held
+            }
         },
         MouseKind::ScrollUp | MouseKind::ScrollDown => {
             let by = if m.kind == MouseKind::ScrollUp { -WHEEL } else { WHEEL };
@@ -99,6 +111,9 @@ pub(super) fn handle(e: &mut Editor, m: &Mouse, held: Option<Drag>) -> Option<Dr
 }
 
 fn press(e: &mut Editor, hits: &Hits, x: usize, y: usize) -> Option<Drag> {
+    if hits.sidebar_edge == Some(x) {
+        return Some(Drag::Sidebar);
+    }
     if let Some(&(index, _)) = hits.tabs.iter().find(|(_, r)| r.contains(x, y)) {
         e.click_tab(index);
         return None;
