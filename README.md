@@ -145,6 +145,8 @@ lsp go off
 
 **Splits.** `Ctrl-w s` and `Ctrl-w v` (or `:sp` and `:vs`) split the window. `Ctrl-w` with `h`/`j`/`k`/`l` moves between windows and `Ctrl-w q` closes one.
 
+**Mouse.** A click puts the cursor where it lands, in whichever window it's in, and a drag selects in visual mode. The wheel scrolls the window under it, or moves through the sidebar. A click in the sidebar opens a file or opens and closes a folder, and a click on a tab at the top switches to that file. Drag the line between two windows, or the title of the lower of two, to resize them, and drag the sidebar's edge to make it wider or narrower. In `Space p` and the menus by the cursor (code actions, spelling, undo history) a click chooses. The mouse leaves the other pickers and the `:` line alone.
+
 **Colours.** Syntax colouring covers Rust, Python, JavaScript and TypeScript, Go, C and C++, Java, shell, Lua, TOML, YAML, JSON and Markdown. tvim uses its own colour scheme rather than your terminal's, and switches to a light one on a light background.
 
 ## Settings
