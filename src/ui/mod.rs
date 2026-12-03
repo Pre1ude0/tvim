@@ -108,6 +108,7 @@ impl App for Tvim {
                 self.editor.key(k);
             }
             Event::Paste(text) => self.editor.paste(text),
+            Event::Mouse(m) if self.editor.palette().is_some() => self.editor.palette_mouse(m),
             Event::Mouse(m) if self.editor.menu().is_some() => self.editor.menu_mouse(m),
             Event::Wake | Event::Tick if self.map_due().is_some_and(|due| app::time() >= due) => {
                 self.editor.flush_mapping();

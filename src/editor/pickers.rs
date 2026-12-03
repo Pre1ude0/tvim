@@ -35,6 +35,11 @@ impl Editor {
         self.palette_event(&event);
     }
 
+    /// A click on an item runs it; a click outside closes the palette.
+    pub fn palette_mouse(&mut self, m: &tinsel::app::Mouse) {
+        self.palette_event(&Event::Mouse(*m));
+    }
+
     fn palette_event(&mut self, event: &Event) {
         let Some((palette, items)) = self.palette.as_mut() else {
             return;
