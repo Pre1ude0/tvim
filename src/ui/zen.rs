@@ -1,7 +1,7 @@
 use tinsel::app::{Frame, Rect};
 use tinsel::{paint, palette};
 
-use super::{Colors, Drawn, input, preview_window, text_area};
+use super::{Colors, Drawn, input, mouse, preview_window, text_area};
 use crate::editor::{Editor, Mode};
 use crate::keys::show;
 
@@ -20,6 +20,8 @@ pub(super) fn draw(e: &Editor, frame: &mut Frame, c: &Colors) -> Drawn {
         width,
         area.height.saturating_sub(head + foot),
     );
+    // only the focused window shows, so the whole column is its
+    mouse::window(e.focus, text);
     let body = if e.preview_focused() {
         preview_window(e, e.focus, frame, text, c, true)
     } else {

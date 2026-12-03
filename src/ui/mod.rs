@@ -1,4 +1,5 @@
 mod gitmenu;
+mod mouse;
 mod overlays;
 mod sky;
 mod zen;
@@ -32,6 +33,8 @@ pub struct Tvim {
     pending_since: Option<f64>,
     // when keys started waiting for the rest of a mapping
     map_since: Option<f64>,
+    // what the mouse is holding, from a press until it's let go
+    held: Option<mouse::Drag>,
 }
 
 impl Tvim {
@@ -41,6 +44,7 @@ impl Tvim {
             toasts: Toasts::new().life(3.0),
             pending_since: None,
             map_since: None,
+            held: None,
         }
     }
 
@@ -110,6 +114,7 @@ impl App for Tvim {
             Event::Paste(text) => self.editor.paste(text),
             Event::Mouse(m) if self.editor.palette().is_some() => self.editor.palette_mouse(m),
             Event::Mouse(m) if self.editor.menu().is_some() => self.editor.menu_mouse(m),
+            Event::Mouse(m) => self.held = mouse::handle(&mut self.editor, m, self.held),
             Event::Wake | Event::Tick if self.map_due().is_some_and(|due| app::time() >= due) => {
                 self.editor.flush_mapping();
             }
@@ -533,6 +538,7 @@ fn draw_with(e: &Editor, frame: &mut Frame, hints: bool) {
         return;
     }
     PICTURES.with(|p| p.borrow_mut().clear());
+    mouse::clear();
     let c = colors();
     // the window's margin too, which tinsel sends again once the intro settles
     frame.set_background(c.app);
@@ -665,6 +671,7 @@ fn text_area(e: &Editor, frame: &mut Frame, area: Rect, c: &Colors, focused: boo
     e.anim.follow(e, frame);
     let (gutter, body) = split_gutter(area, e.gutter());
     e.anim.text_at(body.x);
+    mouse::text(e.focus, body);
     if let Some(image) = e.image() {
         draw_picture(frame, area, e.shown_text().path, image);
     } else if e.is_blank_slate() && e.mode() == Mode::Normal {
@@ -697,6 +704,7 @@ fn text_area(e: &Editor, frame: &mut Frame, area: Rect, c: &Colors, focused: boo
 fn windows(e: &Editor, frame: &mut Frame, area: Rect, c: &Colors, focused: bool, scrollbar: bool) -> Rect {
     e.set_region(area.width, area.height);
     if e.window_count() == 1 {
+        mouse::window(e.focus, area);
         return text_area(e, frame, area, c, focused, scrollbar);
     }
     let accent = if focused { mode_color(e.mode()) } else { palette::LINE };
@@ -706,6 +714,7 @@ fn windows(e: &Editor, frame: &mut Frame, area: Rect, c: &Colors, focused: bool,
         if r.width == 0 || r.height == 0 {
             continue;
         }
+        mouse::window(v.id, r);
         let text = Rect::new(r.x, r.y + 1, r.width, r.height - 1);
         let preview = e.is_preview(v.id);
         if preview {
@@ -749,6 +758,7 @@ fn other_window(e: &Editor, v: &View, frame: &mut Frame, area: Rect, c: &Colors)
         return draw_picture(frame, area, v.text.path, image);
     }
     let (gutter, body) = split_gutter(area, e.gutter_for(v.text.buf.len()));
+    mouse::text(v.id, body);
     draw_text(e, v, frame, gutter, body, c, false);
     if area.width > 0 {
         let bar = Rect::new(area.x + area.width - 1, area.y, 1, area.height);

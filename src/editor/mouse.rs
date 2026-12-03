@@ -1,0 +1,68 @@
+//! The mouse: a click puts the cursor where it lands, a drag selects, and the wheel scrolls.
+//! Where things are on the screen is the UI's to say; these take places in the text.
+
+use super::{Editor, Mode};
+use crate::buffer::Pos;
+
+impl Editor {
+    /// Window `id` takes the keys from wherever they were going: the sidebar, or another
+    /// window.
+    pub fn focus_by_mouse(&mut self, id: usize) {
+        self.hover = None;
+        self.explorer_focused = false;
+        if id != self.focus {
+            self.leave_insert_by_mouse();
+        }
+        self.focus_window(id);
+    }
+
+    // in insert mode, keeps the chosen completion and closes the popups, as an arrow key does
+    fn move_in_insert(&mut self) {
+        if matches!(self.mode, Mode::Insert | Mode::Replace) {
+            self.accept_completion();
+            self.completion = None;
+            self.completion_asked = None;
+            self.signature = None;
+        }
+    }
+
+    // leaves insert mode, as Esc would
+    fn leave_insert_by_mouse(&mut self) {
+        if matches!(self.mode, Mode::Insert | Mode::Replace) {
+            self.leave_insert();
+        }
+    }
+
+    /// A click at `pos` in the window that has the keys: the cursor goes there, out of a
+    /// selection. Typing carries on from there in insert mode, as an arrow key would.
+    pub fn click(&mut self, pos: Pos) {
+        if matches!(self.mode, Mode::Command | Mode::Search) {
+            return;
+        }
+        self.pending.clear();
+        self.move_in_insert();
+        self.leave_visual_if_any();
+        self.cursor = pos;
+        self.clamp();
+        self.set_want();
+    }
+
+    /// The mouse dragged to `pos` with its button down: selected from where it was pressed,
+    /// in visual mode.
+    pub fn drag_to(&mut self, pos: Pos) {
+        if !matches!(self.mode, Mode::Normal | Mode::Visual) || pos == self.cursor && !self.mode.is_visual() {
+            return;
+        }
+        if self.mode == Mode::Normal {
+            self.enter_visual(Mode::Visual);
+        }
+        self.cursor = pos;
+        self.clamp();
+        self.set_want();
+    }
+
+    /// Whether an overlay or the : line is open, which the mouse leaves alone.
+    pub fn covered(&self) -> bool {
+        self.overlay_open() || matches!(self.mode, Mode::Command | Mode::Search)
+    }
+}

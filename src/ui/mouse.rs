@@ -1,0 +1,86 @@
+//! The mouse: each frame notes where it drew the windows, sidebar, tabs and so on, and a
+//! click, drag or scroll goes to whatever is under it.
+
+use std::cell::RefCell;
+
+use tinsel::app::{Mouse, MouseKind, Rect};
+
+use crate::buffer::Pos;
+use crate::editor::Editor;
+use crate::text::col_at;
+
+#[derive(Clone, Debug, Default)]
+pub(super) struct Hits {
+    // each window's whole rect, by its id, and the part its text is drawn in
+    windows: Vec<(usize, Rect)>,
+    texts: Vec<(usize, Rect)>,
+}
+
+thread_local! {
+    static HITS: RefCell<Hits> = RefCell::new(Hits::default());
+}
+
+pub(super) fn clear() {
+    HITS.with(|h| *h.borrow_mut() = Hits::default());
+}
+
+pub(super) fn window(id: usize, rect: Rect) {
+    HITS.with(|h| h.borrow_mut().windows.push((id, rect)));
+}
+
+pub(super) fn text(id: usize, body: Rect) {
+    HITS.with(|h| h.borrow_mut().texts.push((id, body)));
+}
+
+/// What the mouse is holding between a press and its release.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Drag {
+    // selecting text in the window with the keys, drawn at this rect
+    Text(Rect),
+}
+
+/// Sends `m` to whatever's under it, and returns what's held for the drags that follow.
+pub(super) fn handle(e: &mut Editor, m: &Mouse, held: Option<Drag>) -> Option<Drag> {
+    let hits = HITS.with(|h| h.borrow().clone());
+    if e.covered() {
+        return None;
+    }
+    let (x, y) = (m.x, m.y);
+    match m.kind {
+        MouseKind::Click => press(e, &hits, x, y),
+        MouseKind::Drag => match held? {
+            Drag::Text(body) => {
+                let x = x.clamp(body.x, body.x + body.width.saturating_sub(1));
+                let y = y.clamp(body.y, body.y + body.height.saturating_sub(1));
+                if let Some(pos) = pos_at(e, body, x, y) {
+                    e.drag_to(pos);
+                }
+                held
+            }
+        },
+        _ => None,
+    }
+}
+
+fn press(e: &mut Editor, hits: &Hits, x: usize, y: usize) -> Option<Drag> {
+    let &(id, _) = hits.windows.iter().find(|(_, r)| r.contains(x, y))?;
+    e.focus_by_mouse(id);
+    let body = hits.texts.iter().find(|(t, b)| *t == id && b.contains(x, y))?.1;
+    e.click(pos_at(e, body, x, y)?);
+    Some(Drag::Text(body))
+}
+
+/// The place in the text of the window with the keys under cell `x`, `y` of `body`, where
+/// its text is drawn: past the end of a line is its end, and below the text its last line.
+fn pos_at(e: &Editor, body: Rect, x: usize, y: usize) -> Option<Pos> {
+    let buf = e.buffer();
+    let slices = e.slices(buf, &e.folded(), e.anim.shown(), e.left(), body.width, body.height);
+    let s = slices.get(y.checked_sub(body.y)?)?;
+    if s.row >= buf.len() {
+        let row = buf.last_row();
+        return Some(Pos::new(row, buf.line_len(row)));
+    }
+    let line = buf.line(s.row);
+    let col = col_at(line, s.left + x.saturating_sub(body.x), e.options.tab_stop);
+    Some(Pos::new(s.row, col))
+}

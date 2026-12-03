@@ -48,6 +48,7 @@ mod input;
 mod insert;
 mod jumps;
 mod lsp;
+mod mouse;
 mod multi;
 mod normal;
 mod operators;
