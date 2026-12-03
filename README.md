@@ -67,6 +67,7 @@ Normal, insert, replace and visual modes work as you'd expect, along with motion
 
 | Keys | What it does |
 | --- | --- |
+| `Space p`, or `Ctrl-Shift-p` where the terminal can send it, | Everything tvim can do, found by typing a few letters of it, each with its keys beside it |
 | `Space f` or `Ctrl-p` | Find a file by name |
 | `Space r` | Files you opened recently |
 | `Space g` or `Space /` | Search every file in the project |
