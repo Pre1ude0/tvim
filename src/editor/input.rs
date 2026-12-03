@@ -1,4 +1,4 @@
-use tinsel::app::Key;
+use tinsel::app::{Key, Mods};
 
 use super::{Editor, Input, Mode};
 use crate::explorer::Explorer;
@@ -151,6 +151,12 @@ impl Editor {
 
     pub(super) fn feed(&mut self, input: Input) {
         let input = match input {
+            // Ctrl-Shift-p, as in other editors, where the terminal can send it
+            Input::Key(Key::Chord(m, 'p'))
+                if m == Mods::CTRL | Mods::SHIFT && self.map_mode() == Some(MapMode::Normal) =>
+            {
+                return self.open_palette();
+            }
             Input::Key(k) => {
                 let jumps = matches!(self.map_mode(), Some(MapMode::Normal | MapMode::Visual));
                 match crate::keys::plain(k, jumps) {

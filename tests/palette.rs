@@ -1,6 +1,6 @@
 mod common;
 use common::ed;
-use tinsel::app::Frame;
+use tinsel::app::{Frame, Key, Mods};
 use tvim::Mode;
 use tvim::keys::parse;
 use tvim::ui::draw;
@@ -22,6 +22,16 @@ fn a_command_that_wants_more_leaves_the_line_open() {
     e.keys(&parse(" p:edit<CR>"));
     assert_eq!(e.mode(), Mode::Command);
     assert_eq!(e.cmdline().text, "edit ");
+}
+
+#[test]
+fn esc_closes_it_and_ctrl_shift_p_opens_it() {
+    let mut e = ed("text");
+    e.key(Key::Chord(Mods::CTRL | Mods::SHIFT, 'p'));
+    assert!(e.palette().is_some());
+    e.keys(&parse("x<Esc>"));
+    assert!(e.palette().is_none());
+    assert_eq!((e.text(), e.mode()), ("text".to_string(), Mode::Normal));
 }
 
 #[test]
