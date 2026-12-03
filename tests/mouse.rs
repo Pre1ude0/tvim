@@ -1,9 +1,9 @@
 mod common;
-use common::ed;
+use common::{ed, temp};
 use tinsel::app::{App, Event, Mouse, MouseKind};
 use tvim::keys::parse;
 use tvim::ui::Tvim;
-use tvim::{Mode, Pos};
+use tvim::{Editor, Mode, Pos};
 
 const W: usize = 80;
 const H: usize = 20;
@@ -45,6 +45,19 @@ fn a_click_puts_the_cursor_where_it_lands() {
 }
 
 #[test]
+fn a_click_and_the_wheel_work_in_zen() {
+    let text: String = (0..60).map(|i| format!("line {i}\n")).collect();
+    let mut t = Tvim::new(ed(&text));
+    t.editor.keys(&parse(":zen<CR>"));
+    assert!(t.editor.zen());
+    let (x, y) = find(&shown(&t), "line 3");
+    mouse(&mut t, MouseKind::Click, (x + 2, y));
+    assert_eq!(t.editor.cursor(), Pos::new(3, 2));
+    mouse(&mut t, MouseKind::ScrollDown, (x, y));
+    assert!(t.editor.top() > 0, "the wheel scrolls");
+}
+
+#[test]
 fn a_drag_selects() {
     let mut t = Tvim::new(ed("one\ntwo\nthree"));
     let screen = shown(&t);
@@ -56,6 +69,51 @@ fn a_drag_selects() {
     assert_eq!(t.editor.mode(), Mode::Visual);
     t.editor.keys(&parse("d"));
     assert_eq!(t.editor.text(), "o\nthree");
+}
+
+#[test]
+fn the_wheel_scrolls() {
+    let lines: Vec<String> = (1..=100).map(|n| format!("line {n}")).collect();
+    let mut t = Tvim::new(ed(&lines.join("\n")));
+    let at = find(&shown(&t), "line 1");
+    for _ in 0..5 {
+        mouse(&mut t, MouseKind::ScrollDown, at);
+    }
+    let screen = shown(&t);
+    assert!(!screen.iter().any(|l| l.contains("line 2 ")), "{}", screen.join("\n"));
+    assert!(t.editor.cursor().row > 0, "the cursor kept in view");
+}
+
+#[test]
+fn the_wheel_stops_with_the_last_line_at_the_bottom() {
+    let lines: Vec<String> = (1..=100).map(|n| format!("line {n}")).collect();
+    let mut t = Tvim::new(ed(&lines.join("\n")));
+    let at = find(&shown(&t), "line 1");
+    for _ in 0..60 {
+        mouse(&mut t, MouseKind::ScrollDown, at);
+    }
+    let screen = shown(&t);
+    let last = screen
+        .iter()
+        .position(|l| l.contains("line 100"))
+        .expect("the last line shows");
+    assert!(
+        screen[last + 1..].iter().all(|l| !l.contains("line ")),
+        "nothing under it"
+    );
+    assert!(
+        screen.iter().any(|l| l.ends_with("line 90")),
+        "a window of lines, not one:\n{}",
+        screen.join("\n")
+    );
+    let short = ed("one\ntwo");
+    let mut t = Tvim::new(short);
+    let at = find(&shown(&t), "one");
+    mouse(&mut t, MouseKind::ScrollDown, at);
+    assert!(
+        shown(&t).iter().any(|l| l.contains("one")),
+        "a file that fits doesn't scroll"
+    );
 }
 
 #[test]
@@ -73,6 +131,42 @@ fn a_click_in_insert_mode_leaves_what_was_offered_behind() {
         "nothing taken between the word and the click:\n{}",
         t.editor.text()
     );
+}
+
+#[test]
+fn the_wheel_scrolls_the_window_under_it_while_the_sidebar_has_the_keys() {
+    let root = temp("mouse-wheel-side");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let lines: Vec<String> = (1..=100).map(|n| format!("L{n:03}")).collect();
+    std::fs::write(root.join("long.txt"), lines.join("\n")).unwrap();
+    let root = tvim::paths::canonical(&root).unwrap();
+    let mut e = Editor::open(&root.join("long.txt")).unwrap();
+    e.keys(&parse(":vs<CR>"));
+    e.explore(&root);
+    let mut t = Tvim::new(e);
+    assert!(t.editor.explorer_focused());
+    let screen = shown(&t);
+    let (_, y) = find(&screen, "L001");
+    let xs: Vec<usize> = screen[y]
+        .match_indices("L001")
+        .map(|(i, _)| screen[y][..i].chars().count())
+        .collect();
+    assert_eq!(xs.len(), 2, "both windows at the top:\n{}", screen.join("\n"));
+    for _ in 0..5 {
+        mouse(&mut t, MouseKind::ScrollDown, (xs[1], y));
+    }
+    let after = shown(&t);
+    let row: &str = &after[y];
+    assert_eq!(
+        row.match_indices("L001")
+            .map(|(i, _)| row[..i].chars().count())
+            .collect::<Vec<_>>(),
+        [xs[0]],
+        "the right window scrolled and the left didn't:\n{}",
+        after.join("\n")
+    );
+    assert!(t.editor.explorer_focused(), "the sidebar keeps the keys");
 }
 
 #[test]

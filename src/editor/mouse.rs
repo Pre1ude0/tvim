@@ -61,6 +61,26 @@ impl Editor {
         self.set_want();
     }
 
+    /// Scrolls the focused window `by` lines, negative for up. Unlike Ctrl-e, it stops with
+    /// the last line at the bottom.
+    pub fn scroll_by_mouse(&mut self, by: isize) {
+        let last_top = (self.buf.last_row() + 1).saturating_sub(self.text_rows());
+        let by = by.min(last_top.saturating_sub(self.top.get()) as isize);
+        if by != 0 {
+            self.move_in_insert();
+            self.scroll_lines(by);
+        }
+    }
+
+    /// Scrolls window `id` without moving focus.
+    pub fn scroll_window_by_mouse(&mut self, id: usize, by: isize) {
+        let (was, sidebar) = (self.focus, self.explorer_focused);
+        self.focus_window(id);
+        self.scroll_by_mouse(by);
+        self.focus_window(was);
+        self.explorer_focused = sidebar;
+    }
+
     /// Whether an overlay or the : line is open, which the mouse leaves alone.
     pub fn covered(&self) -> bool {
         self.overlay_open() || matches!(self.mode, Mode::Command | Mode::Search)

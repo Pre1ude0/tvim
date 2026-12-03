@@ -9,6 +9,9 @@ use crate::buffer::Pos;
 use crate::editor::Editor;
 use crate::text::col_at;
 
+// lines the wheel scrolls at a time
+const WHEEL: isize = 3;
+
 #[derive(Clone, Debug, Default)]
 pub(super) struct Hits {
     // each window's whole rect, by its id, and the part its text is drawn in
@@ -58,6 +61,18 @@ pub(super) fn handle(e: &mut Editor, m: &Mouse, held: Option<Drag>) -> Option<Dr
                 held
             }
         },
+        MouseKind::ScrollUp | MouseKind::ScrollDown => {
+            let by = if m.kind == MouseKind::ScrollUp { -WHEEL } else { WHEEL };
+            if let Some(&(id, _)) = hits.windows.iter().find(|(_, r)| r.contains(x, y)) {
+                if e.explorer_focused() {
+                    e.scroll_window_by_mouse(id, by);
+                } else {
+                    e.focus_by_mouse(id);
+                    e.scroll_by_mouse(by);
+                }
+            }
+            None
+        }
         _ => None,
     }
 }
