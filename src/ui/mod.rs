@@ -1,4 +1,5 @@
 mod gitmenu;
+mod minimap;
 mod mouse;
 mod overlays;
 mod sky;
@@ -665,6 +666,7 @@ fn text_cursor(e: &Editor, mode: Mode, body: Rect) -> Option<(usize, usize, Curs
 }
 
 fn text_area(e: &Editor, frame: &mut Frame, area: Rect, c: &Colors, focused: bool, scrollbar: bool) -> Rect {
+    let (area, map) = minimap::carve(e, area);
     // set_screen reserves a scrollbar column and two status rows
     e.set_screen(area.width, area.height + 2);
     e.scroll();
@@ -687,6 +689,9 @@ fn text_area(e: &Editor, frame: &mut Frame, area: Rect, c: &Colors, focused: boo
             text: e.shown_text(),
         };
         draw_text(e, &v, frame, gutter, body, c, focused);
+        if let Some(map) = map {
+            minimap::draw(e, &v, frame, map, body.height, c);
+        }
         if scrollbar && area.width > 0 {
             draw_scrollbar(
                 e,
@@ -756,6 +761,10 @@ fn split_gutter(area: Rect, gutter: usize) -> (Rect, Rect) {
 fn other_window(e: &Editor, v: &View, frame: &mut Frame, area: Rect, c: &Colors) {
     if let Some(image) = v.text.image {
         return draw_picture(frame, area, v.text.path, image);
+    }
+    let (area, map) = minimap::carve(e, area);
+    if let Some(map) = map {
+        minimap::draw(e, v, frame, map, area.height, c);
     }
     let (gutter, body) = split_gutter(area, e.gutter_for(v.text.buf.len()));
     mouse::text(v.id, body);
