@@ -118,6 +118,35 @@ fn it_is_in_the_palette_and_the_space_hints() {
     assert!(screen(&e, 80, 20).contains("zen"));
 }
 
+fn screen_at(e: &Editor, width: usize, height: usize, t: f64) -> String {
+    tinsel::with_color_mode(tinsel::ColorMode::None, || {
+        let mut frame = Frame::new(width, height).at(t);
+        draw(e, &mut frame);
+        frame.snapshot().plain()
+    })
+}
+
+#[test]
+fn zen_with_minutes_lights_a_star_a_minute_and_says_when_its_done() {
+    let mut e = common::ed("hello");
+    e.focus_for(25.0, 0.0);
+    assert!(e.zen());
+    let top = |e: &Editor, t: f64| screen_at(e, 121, 16, t).lines().next().unwrap_or("").to_string();
+    let at_ten = top(&e, 600.0);
+    assert_eq!(at_ten.matches('✦').count(), 10, "{at_ten}");
+    assert_eq!(at_ten.matches('✧').count(), 15, "{at_ten}");
+    assert!(at_ten.ends_with("15m left"), "{at_ten}");
+    assert!(top(&e, 1490.0).ends_with("10s left"));
+    assert!(e.focus_finished_at(1499.0).is_none(), "not yet");
+    assert_eq!(
+        e.focus_finished_at(1500.0).as_deref(),
+        Some("25 minutes of focus, done")
+    );
+    assert!(e.focus_finished_at(1600.0).is_none(), "said once");
+    let done = top(&e, 1600.0);
+    assert!(done.ends_with("done ✦") && !done.contains('✧'), "{done}");
+}
+
 #[test]
 fn leaving_zen_drops_the_timer_and_plain_zen_has_none() {
     let mut e = common::ed("hello");
