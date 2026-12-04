@@ -78,7 +78,7 @@ Normal, insert, replace and visual modes work as you'd expect, along with motion
 | `Space c` | Code: `a` for what the language server can do here, `f` formats the file |
 | `Space s` / `Space S` | Symbols in the file, or across the project |
 | `Space x` | Problems in every open file |
-| `Space z` | Zen mode: just the text, centred |
+| `Space z` | Zen mode: just the text, centred. `:zen 25` also starts a 25-minute focus timer |
 
 **Surround.** `ys` with a motion or text object and then a bracket or quote puts that pair around the text, so `ysiw)` turns `foo` into `(foo)`. `yss` does the whole line, and `S` does a selection in visual mode, each row on its own in block mode. `ds"` takes away the quotes around the cursor, and `cs"'` swaps them for single quotes. An opening bracket, as in `ysiw(`, puts spaces inside, and with `ds(` or `cs(` it takes them away. LazyVim's names work too: `gsa` for `ys`, `gsd` for `ds` and `gsr` for `cs`.
 
@@ -144,6 +144,8 @@ lsp go off
 **Help.** `:help` opens this README inside tvim, read only, in a window above. `:help spelling` goes to a topic, and `:help zg` or `:help :Gdiff` to where a key or command is described. Topics are suggested as you type.
 
 **Splits.** `Ctrl-w s` and `Ctrl-w v` (or `:sp` and `:vs`) split the window. `Ctrl-w` with `h`/`j`/`k`/`l` moves between windows and `Ctrl-w q` closes one.
+
+**Focus timer.** `:zen 25` goes into zen mode for 25 minutes, or however many you give. The row above the text is a line of stars, one a minute up to thirty, that light up as the time goes, with what's left on the right. When it's up, every star is lit and tvim says so, with a notification too in case you've gone to another window. `:zen` again leaves zen and stops the timer.
 
 **Mouse.** A click puts the cursor where it lands, in whichever window it's in, and a drag selects in visual mode. The wheel scrolls the window under it, or moves through the sidebar. A click in the sidebar opens a file or opens and closes a folder, and a click on a tab at the top switches to that file. Drag the line between two windows, or the title of the lower of two, to resize them, and drag the sidebar's edge to make it wider or narrower. In `Space p` and the menus by the cursor (code actions, spelling, undo history) a click chooses. The mouse leaves the other pickers and the `:` line alone.
 
