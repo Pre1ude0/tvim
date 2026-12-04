@@ -922,6 +922,7 @@ impl Editor {
                 flag(o.linebreak, "linebreak"),
                 flag(o.undo_file, "undofile"),
                 flag(o.update_check, "updatecheck"),
+                flag(o.minimap, "minimap"),
             ];
             return self.info(all.join("  "));
         }

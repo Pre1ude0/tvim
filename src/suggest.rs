@@ -131,6 +131,11 @@ const OPTIONS: &[(&str, &str, &str)] = &[
         "keep undo history when you save, to undo after reopening",
     ),
     ("updatecheck", "", "look for a newer tvim once a day"),
+    (
+        "minimap",
+        "",
+        "the file's shape down the right, the lines in view lit up",
+    ),
 ];
 
 fn option_value(name: &str, o: &Options) -> String {

@@ -157,6 +157,7 @@ pub struct Options {
     pub text_width: usize,
     pub undo_file: bool,
     pub update_check: bool,
+    pub minimap: bool,
 }
 
 impl Default for Options {
@@ -193,6 +194,7 @@ impl Default for Options {
             text_width: 0,
             undo_file: true,
             update_check: true,
+            minimap: false,
         }
     }
 }
@@ -230,6 +232,7 @@ impl Options {
             "linebreak" | "lbr" => ("linebreak", &mut self.linebreak),
             "undofile" | "udf" => ("undofile", &mut self.undo_file),
             "updatecheck" | "uc" => ("updatecheck", &mut self.update_check),
+            "minimap" | "mm" => ("minimap", &mut self.minimap),
             _ => return None,
         })
     }
