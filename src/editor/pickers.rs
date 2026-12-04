@@ -51,6 +51,14 @@ impl Editor {
         self.settings_act(act);
     }
 
+    /// A click on setting `index` in :options.
+    pub fn click_setting(&mut self, index: usize) {
+        if let Some(s) = self.settings.as_mut() {
+            let act = s.click(index, &self.options);
+            self.settings_act(act);
+        }
+    }
+
     fn settings_act(&mut self, act: crate::settings::Act) {
         use crate::settings::{Act, changes, set_word, update_config};
         let Some(before) = self.settings.as_ref().map(|s| s.before.clone()) else {

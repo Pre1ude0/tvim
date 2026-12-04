@@ -1,5 +1,6 @@
 mod common;
 use common::{ed, temp};
+use tinsel::app::{App, Event, Mouse, MouseKind};
 use tvim::keys::parse;
 use tvim::ui::Tvim;
 
@@ -67,8 +68,34 @@ fn saving_writes_only_what_changed_to_the_config() {
     assert!(!fresh.options.number && fresh.options.wrap && fresh.options.tab_stop == 8);
 }
 
+#[test]
+fn a_click_flips_a_switch() {
+    let mut e = ed("text");
+    e.ex("options");
+    let mut t = Tvim::new(e);
+    let screen = tinsel::with_color_mode(tinsel::ColorMode::None, || tinsel::app::snapshot(&t, 100, 40).plain());
+    let (y, line) = screen
+        .lines()
+        .enumerate()
+        .find(|(_, l)| l.contains(" wrap "))
+        .expect("listed");
+    let x = line.find("wrap").map(|b| line[..b].chars().count()).unwrap();
+    t.event(&Event::Mouse(Mouse::new(MouseKind::Click, x, y)));
+    assert!(t.editor.options.wrap);
+}
+
 fn screen(t: &Tvim) -> String {
     tinsel::with_color_mode(tinsel::ColorMode::None, || tinsel::app::snapshot(t, 100, 40).plain())
+}
+
+// the cell where setting `name` is listed
+fn row_of(shown: &str, name: &str) -> (usize, usize) {
+    let (y, line) = shown
+        .lines()
+        .enumerate()
+        .find(|(_, l)| l.contains(&format!(" {name} ")))
+        .expect("listed");
+    (line.find(name).map(|b| line[..b].chars().count()).unwrap(), y)
 }
 
 #[test]
@@ -111,4 +138,24 @@ fn the_question_says_what_changed_and_where_it_would_go() {
     assert!(shown.contains("keep these?") && shown.contains("nonumber"), "{shown}");
     assert!(shown.contains("saving writes them to"), "{shown}");
     assert!(shown.contains("just for now") && shown.contains("undo them"), "{shown}");
+}
+
+#[test]
+fn a_click_on_a_number_or_while_asking_changes_nothing() {
+    let mut e = ed("text");
+    e.ex("options");
+    let mut t = Tvim::new(e);
+    let shown = screen(&t);
+    let tabstop = row_of(&shown, "tabstop");
+    let wrap = row_of(&shown, "wrap");
+    let was = t.editor.options.tab_stop;
+    t.event(&Event::Mouse(Mouse::new(MouseKind::Click, tabstop.0, tabstop.1)));
+    assert_eq!(t.editor.options.tab_stop, was, "a number is stepped with keys");
+    let at = tvim::settings::SETTINGS.iter().position(|s| s.name == "tabstop");
+    assert_eq!(t.editor.settings().map(|s| s.selected()), at, "but it's chosen");
+    t.editor.keys(&parse("gg q"));
+    assert!(t.editor.settings().is_some_and(|s| s.asking()));
+    let _ = screen(&t);
+    t.event(&Event::Mouse(Mouse::new(MouseKind::Click, wrap.0, wrap.1)));
+    assert!(!t.editor.options.wrap, "the question is answered with keys");
 }

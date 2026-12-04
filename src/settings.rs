@@ -250,6 +250,18 @@ impl Settings {
         Act::Nothing
     }
 
+    /// A click on setting `index`: it's chosen, and a switch flips.
+    pub fn click(&mut self, index: usize, now: &Options) -> Act {
+        if self.asking || index >= SETTINGS.len() {
+            return Act::Nothing;
+        }
+        self.selected = index;
+        match SETTINGS[index].kind {
+            Kind::Switch => self.flip(SETTINGS[index].name, now),
+            Kind::Number { .. } => Act::Nothing,
+        }
+    }
+
     fn flip(&self, name: &str, now: &Options) -> Act {
         match now.flag(name) {
             Some(true) => Act::Set(format!("no{name}")),

@@ -25,6 +25,8 @@ pub(super) struct Hits {
     tabs: Vec<(usize, Rect)>,
     // each window's minimap, and the line at its top
     maps: Vec<(usize, Rect, usize)>,
+    // :options' rows, by the setting each is
+    settings: Vec<(usize, Rect)>,
 }
 
 thread_local! {
@@ -55,6 +57,10 @@ pub(super) fn minimap(id: usize, map: Rect, first: usize) {
     HITS.with(|h| h.borrow_mut().maps.push((id, map, first)));
 }
 
+pub(super) fn setting(index: usize, row: Rect) {
+    HITS.with(|h| h.borrow_mut().settings.push((index, row)));
+}
+
 pub(super) fn tab(index: usize, rect: Rect) {
     HITS.with(|h| h.borrow_mut().tabs.push((index, rect)));
 }
@@ -75,6 +81,14 @@ pub(super) enum Drag {
 /// Sends `m` to whatever's under it, and returns what's held for the drags that follow.
 pub(super) fn handle(e: &mut Editor, m: &Mouse, held: Option<Drag>) -> Option<Drag> {
     let hits = HITS.with(|h| h.borrow().clone());
+    if e.settings().is_some() {
+        if m.kind == MouseKind::Click {
+            if let Some(&(i, _)) = hits.settings.iter().find(|(_, r)| r.contains(m.x, m.y)) {
+                e.click_setting(i);
+            }
+        }
+        return None;
+    }
     if e.covered() {
         return None;
     }

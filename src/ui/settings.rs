@@ -4,8 +4,8 @@
 use tinsel::app::{Checkbox, Frame, Modal, Panel, Rect};
 use tinsel::{bold, paint, palette};
 
-use super::Colors;
 use super::gitmenu::mark_row;
+use super::{Colors, mouse};
 use crate::editor::Editor;
 use crate::settings::{Kind, SETTINGS, Settings, changes, number_of};
 use crate::suggest::OPTIONS;
@@ -122,6 +122,7 @@ fn setting(e: &Editor, i: usize, chosen: bool, frame: &mut Frame, row: Rect, c: 
     if chosen {
         mark_row(frame, row, c);
     }
+    mouse::setting(i, row);
     let what = OPTIONS
         .iter()
         .find(|(name, _, _)| *name == s.name)
