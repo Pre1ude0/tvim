@@ -33,6 +33,7 @@ pub mod quickfix;
 pub mod regex;
 pub mod servers;
 pub mod session;
+pub mod settings;
 pub mod spell;
 pub mod suggest;
 mod sync;
