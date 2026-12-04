@@ -23,6 +23,8 @@ pub(super) struct Hits {
     sidebar_edge: Option<usize>,
     // where each open file's tab is, by its index
     tabs: Vec<(usize, Rect)>,
+    // each window's minimap, and the line at its top
+    maps: Vec<(usize, Rect, usize)>,
 }
 
 thread_local! {
@@ -49,6 +51,10 @@ pub(super) fn sidebar_edge(x: usize) {
     HITS.with(|h| h.borrow_mut().sidebar_edge = Some(x));
 }
 
+pub(super) fn minimap(id: usize, map: Rect, first: usize) {
+    HITS.with(|h| h.borrow_mut().maps.push((id, map, first)));
+}
+
 pub(super) fn tab(index: usize, rect: Rect) {
     HITS.with(|h| h.borrow_mut().tabs.push((index, rect)));
 }
@@ -62,6 +68,8 @@ pub(super) enum Drag {
     Divider { id: usize, across: bool, at: usize },
     // the rule between the sidebar and the text
     Sidebar,
+    // through a minimap drawn at this rect, from this line at its top
+    Map(Rect, usize),
 }
 
 /// Sends `m` to whatever's under it, and returns what's held for the drags that follow.
@@ -91,6 +99,11 @@ pub(super) fn handle(e: &mut Editor, m: &Mouse, held: Option<Drag>) -> Option<Dr
                 e.set_sidebar_width(x);
                 held
             }
+            Drag::Map(map, first) => {
+                let y = y.clamp(map.y, map.y + map.height.saturating_sub(1));
+                e.click(map_line(e, map, first, y));
+                held
+            }
         },
         MouseKind::ScrollUp | MouseKind::ScrollDown => {
             let by = if m.kind == MouseKind::ScrollUp { -WHEEL } else { WHEEL };
@@ -117,6 +130,11 @@ fn press(e: &mut Editor, hits: &Hits, x: usize, y: usize) -> Option<Drag> {
     if let Some(&(index, _)) = hits.tabs.iter().find(|(_, r)| r.contains(x, y)) {
         e.click_tab(index);
         return None;
+    }
+    if let Some(&(id, map, first)) = hits.maps.iter().find(|(_, m, _)| m.contains(x, y)) {
+        e.focus_by_mouse(id);
+        e.click(map_line(e, map, first, y));
+        return Some(Drag::Map(map, first));
     }
     if let Some((list, top)) = hits.sidebar.filter(|(list, _)| list.contains(x, y)) {
         e.click_sidebar(top + y - list.y);
@@ -148,6 +166,12 @@ fn press(e: &mut Editor, hits: &Hits, x: usize, y: usize) -> Option<Drag> {
     let body = hits.texts.iter().find(|(t, b)| *t == id && b.contains(x, y))?.1;
     e.click(pos_at(e, body, x, y)?);
     Some(Drag::Text(body))
+}
+
+/// The start of the line under row `y` of a minimap.
+fn map_line(e: &Editor, map: Rect, first: usize, y: usize) -> Pos {
+    let row = first + (y - map.y) * super::minimap::LINES_PER_ROW;
+    Pos::new(row.min(e.buffer().last_row()), 0)
 }
 
 /// The place in the text of the window with the keys under cell `x`, `y` of `body`, where

@@ -1,5 +1,6 @@
 mod common;
 use common::ed;
+use tinsel::app::{App, Event, Mouse, MouseKind};
 use tvim::keys::parse;
 use tvim::ui::Tvim;
 
@@ -42,6 +43,23 @@ fn set_minimap_draws_the_file_down_the_right() {
         .chars()
         .position(|c| c != ' ' && ('\u{2800}'..='\u{28ff}').contains(&c));
     assert!(edge.unwrap() >= W - 12, "on the right: {edge:?}");
+}
+
+#[test]
+fn a_click_on_the_minimap_goes_to_that_line() {
+    let mut t = Tvim::new(ed(&long()));
+    t.editor.keys(&parse(":set mm<CR>"));
+    let screen = shown(&t);
+    let (y, line) = screen.iter().enumerate().filter(|(_, l)| braille(l)).nth(10).unwrap();
+    let x = line
+        .chars()
+        .position(|c| ('\u{2801}'..='\u{28ff}').contains(&c))
+        .unwrap();
+    let first = screen.iter().position(|l| braille(l)).unwrap();
+    t.event(&Event::Mouse(Mouse::new(MouseKind::Click, x, y)));
+    assert_eq!(t.editor.cursor().row, (y - first) * 2, "two lines to a row of the map");
+    t.event(&Event::Mouse(Mouse::new(MouseKind::Drag, x, y + 5)));
+    assert_eq!(t.editor.cursor().row, (y + 5 - first) * 2, "dragged down it");
 }
 
 #[test]

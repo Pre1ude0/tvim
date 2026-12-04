@@ -7,7 +7,7 @@ use std::ops::Range;
 use tinsel::app::{Canvas, Frame, Rect};
 use tinsel::{mix, palette};
 
-use super::{Colors, mode_color};
+use super::{Colors, mode_color, mouse};
 use crate::editor::{Editor, View};
 use crate::text::vcol;
 
@@ -52,6 +52,7 @@ pub(super) fn draw(e: &Editor, v: &View, frame: &mut Frame, map: Rect, view_rows
     let rows = map.height * LINES_PER_ROW;
     let cols = map.width * 2;
     let first = first_line(buf.len(), rows, v.top, view_rows);
+    mouse::minimap(v.id, map, first);
     let ts = e.options.tab_stop;
     let quiet = mix(palette::LINE, c.app, 0.2);
     let lit = palette::SOFT;
