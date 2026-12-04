@@ -136,3 +136,19 @@ fn leaving_zen_drops_the_timer_and_plain_zen_has_none() {
         assert!(e.focus_timer().is_none(), ":zen {silly}");
     }
 }
+
+#[test]
+fn the_timer_wakes_tvim_when_its_up_even_with_no_room_for_stars() {
+    let mut e = common::ed("hello");
+    e.focus_for(25.0, 0.0);
+    // too short for the row of stars; well after the column has slid in
+    let wants = |e: &Editor| {
+        let mut frame = Frame::new(80, 10).at(600.0);
+        draw(e, &mut frame);
+        frame.wants_redraw()
+    };
+    assert!(wants(&e), "a frame asked for when the time's up");
+    e.ex("zen");
+    e.ex("zen");
+    assert!(!wants(&e), "nothing to wake for without a timer");
+}

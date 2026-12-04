@@ -277,6 +277,19 @@ impl Editor {
         self.focus_timer.as_ref().map(|(t, m, _)| (t, *m))
     }
 
+    /// The message to show once the focus timer has run out by `now`. Only the first call
+    /// after it ends gets it.
+    pub fn focus_finished_at(&mut self, now: f64) -> Option<String> {
+        let (timer, minutes, told) = self.focus_timer.as_mut()?;
+        if *told || !timer.done_at(now) {
+            return None;
+        }
+        *told = true;
+        let said = format!("{} of focus, done", minutes_said(*minutes));
+        self.info(said.clone());
+        Some(said)
+    }
+
     pub(crate) fn file_dir(&self) -> PathBuf {
         self.file
             .path

@@ -122,6 +122,10 @@ impl App for Tvim {
             }
             Event::Wake | Event::Tick => {
                 self.editor.tick();
+                if let Some(done) = self.editor.focus_finished_at(app::time()) {
+                    self.toasts.push(app::time(), Tone::Success, done.clone());
+                    tinsel::notify("tvim", &done);
+                }
                 return Flow::Continue;
             }
             _ => return Flow::Continue,

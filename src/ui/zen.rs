@@ -27,6 +27,13 @@ pub(super) fn draw(e: &Editor, frame: &mut Frame, c: &Colors) -> Drawn {
     } else {
         text_area(e, frame, text, c, true, false)
     };
+    // wake when the timer ends
+    if let Some((timer, _)) = e.focus_timer() {
+        let left = timer.remaining_at(frame.time());
+        if left > 0.0 {
+            frame.redraw_at(frame.time() + left);
+        }
+    }
     let panes = Rect::new(area.x, area.y, area.width, area.height - foot);
     let fits = panes.height >= 6 && panes.width >= 30;
     let typing_at = if foot == 1 {
