@@ -2,6 +2,7 @@ mod gitmenu;
 mod minimap;
 mod mouse;
 mod overlays;
+mod settings;
 mod sky;
 mod zen;
 
@@ -585,6 +586,9 @@ fn draw_with(e: &Editor, frame: &mut Frame, hints: bool) {
     if let Some(m) = e.git_menu() {
         typing_at = gitmenu::draw(m, frame, &c);
     }
+    if let Some(s) = e.settings() {
+        settings::draw(e, s, frame, &c);
+    }
     let covered = palette
         || completion.is_some()
         || signature.is_some()
@@ -605,7 +609,12 @@ fn draw_with(e: &Editor, frame: &mut Frame, hints: bool) {
         || e.explorer_focused();
     let cursor = if typing {
         typing_at.map(|(x, y)| (x, y, CursorShape::Bar))
-    } else if e.is_blank_slate() || d.body.width == 0 || e.preview_focused() || e.image().is_some() {
+    } else if e.is_blank_slate()
+        || d.body.width == 0
+        || e.preview_focused()
+        || e.image().is_some()
+        || e.settings().is_some()
+    {
         None
     } else {
         text_cursor(e, e.mode(), d.body).filter(|_| bar_on_guide(e).is_none())

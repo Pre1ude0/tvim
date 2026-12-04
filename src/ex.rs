@@ -229,6 +229,8 @@ impl Editor {
             self.format(range);
         } else if is("recent", 3) {
             self.pick_recent();
+        } else if is("options", 3) {
+            self.open_settings();
         } else if is("zen", 3) {
             self.toggle_zen();
         } else if is("Explore", 2) || is("explore", 3) {

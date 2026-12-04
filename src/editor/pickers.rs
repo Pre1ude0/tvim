@@ -23,6 +23,33 @@ impl Editor {
         self.palette = Some((crate::ui::in_theme_palette(palette), items));
     }
 
+    /// :options: every option on one screen.
+    pub fn open_settings(&mut self) {
+        self.reset_for_picker();
+        self.settings = Some(crate::settings::Settings::new(&self.options));
+    }
+
+    pub fn settings(&self) -> Option<&crate::settings::Settings> {
+        self.settings.as_ref()
+    }
+
+    pub(super) fn settings_input(&mut self, input: Input) {
+        let (Input::Key(key), Some(s)) = (input, self.settings.as_mut()) else {
+            return;
+        };
+        let act = s.key(key, &self.options);
+        self.settings_act(act);
+    }
+
+    fn settings_act(&mut self, act: crate::settings::Act) {
+        use crate::settings::Act;
+        match act {
+            Act::Nothing => {}
+            Act::Set(word) => self.ex(&format!("set {word}")),
+            Act::Close => self.settings = None,
+        }
+    }
+
     pub fn palette(&self) -> Option<&Palette> {
         self.palette.as_ref().map(|(p, _)| p)
     }

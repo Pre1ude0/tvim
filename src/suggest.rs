@@ -33,6 +33,7 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("qall", "qa", "close tvim"),
     ("wqall", "wqa", "save everything and close"),
     ("set", "se", "change an option"),
+    ("options", "opt", "every option on one screen, changed as you go"),
     ("substitute", "s", "replace text"),
     ("nohlsearch", "noh", "clear search highlights"),
     ("read", "r", "put a file's text below, or a command's with :r !cmd"),
@@ -83,7 +84,7 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("version", "ve", "show the version"),
 ];
 
-const OPTIONS: &[(&str, &str, &str)] = &[
+pub(crate) const OPTIONS: &[(&str, &str, &str)] = &[
     ("number", "", "line numbers"),
     ("relativenumber", "", "number lines from the cursor"),
     ("cursorline", "", "mark the cursor's line with ›"),

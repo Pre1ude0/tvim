@@ -2,6 +2,10 @@
 //! Changes apply straight away, as :set does, and on the way out can be saved to the config,
 //! touching only the set lines that name what changed.
 
+use std::cell::Cell;
+
+use tinsel::app::Key;
+
 use crate::editor::Options;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -155,6 +159,76 @@ pub fn update_config(config: &str, words: &[String]) -> String {
     out
 }
 
+/// What a key in :options asks the editor to do.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Act {
+    Nothing,
+    // :set this word
+    Set(String),
+    Close,
+}
+
+pub struct Settings {
+    pub(crate) selected: usize,
+    pub(crate) top: Cell<usize>,
+    // the options as they were when it opened, to see what's changed and to undo
+    pub(crate) before: Options,
+}
+
+impl Settings {
+    pub fn new(now: &Options) -> Settings {
+        Settings {
+            selected: 0,
+            top: Cell::new(0),
+            before: now.clone(),
+        }
+    }
+
+    pub fn selected(&self) -> usize {
+        self.selected
+    }
+
+    /// What `key` asks for, the options being `now`.
+    pub fn key(&mut self, key: Key, now: &Options) -> Act {
+        let last = SETTINGS.len() - 1;
+        let setting = SETTINGS[self.selected];
+        match key {
+            Key::Char('j') | Key::Down | Key::Ctrl('n') | Key::Tab => self.selected = (self.selected + 1).min(last),
+            Key::Char('k') | Key::Up | Key::Ctrl('p') | Key::BackTab => self.selected = self.selected.saturating_sub(1),
+            Key::Char('g') | Key::Home => self.selected = 0,
+            Key::Char('G') | Key::End => self.selected = last,
+            Key::Esc | Key::Char('q') | Key::Ctrl('c') => return Act::Close,
+            Key::Char(' ') | Key::Enter if setting.kind == Kind::Switch => return self.flip(setting.name, now),
+            Key::Char('h' | 'l') | Key::Left | Key::Right => {
+                let up = matches!(key, Key::Char('l') | Key::Right);
+                return match setting.kind {
+                    Kind::Switch if now.flag(setting.name) == Some(up) => Act::Nothing,
+                    Kind::Switch => self.flip(setting.name, now),
+                    Kind::Number { least, most, step } => {
+                        let n = number_of(setting.name, now).unwrap_or(least);
+                        let to = if up { n + step } else { n.saturating_sub(step) }.clamp(least, most);
+                        if to == n {
+                            Act::Nothing
+                        } else {
+                            Act::Set(format!("{}={to}", setting.name))
+                        }
+                    }
+                };
+            }
+            _ => {}
+        }
+        Act::Nothing
+    }
+
+    fn flip(&self, name: &str, now: &Options) -> Act {
+        match now.flag(name) {
+            Some(true) => Act::Set(format!("no{name}")),
+            Some(false) => Act::Set(name.to_string()),
+            None => Act::Nothing,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -191,5 +265,19 @@ mod tests {
             "set nu\n",
             "nothing changed, nothing touched"
         );
+    }
+
+    #[test]
+    fn keys_flip_switches_and_step_numbers() {
+        let mut o = Options::default();
+        let mut s = Settings::new(&o);
+        assert_eq!(s.key(Key::Char(' '), &o), Act::Set("nonumber".into()));
+        assert_eq!(s.key(Key::Char('l'), &o), Act::Nothing, "already on");
+        s.selected = SETTINGS.iter().position(|x| x.name == "tabstop").unwrap();
+        assert_eq!(s.key(Key::Right, &o), Act::Set("tabstop=5".into()));
+        o.tab_stop = 1;
+        assert_eq!(s.key(Key::Left, &o), Act::Nothing, "not below one");
+        s.selected = SETTINGS.iter().position(|x| x.name == "timeoutlen").unwrap();
+        assert_eq!(s.key(Key::Left, &o), Act::Set("timeoutlen=900".into()));
     }
 }

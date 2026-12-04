@@ -145,7 +145,7 @@ fn working(what: &str, t: f64) -> String {
     )
 }
 
-fn mark_row(frame: &mut Frame, row: Rect, c: &Colors) {
+pub(super) fn mark_row(frame: &mut Frame, row: Rect, c: &Colors) {
     frame.tint(row, mix(c.bar, palette::ROSE, 0.22));
     frame.print(Rect::new(row.x, row.y, 1, 1), 0, &paint(palette::ROSE, "▌"));
 }
