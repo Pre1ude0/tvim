@@ -117,3 +117,22 @@ fn it_is_in_the_palette_and_the_space_hints() {
     e.keys(&parse("<space>"));
     assert!(screen(&e, 80, 20).contains("zen"));
 }
+
+#[test]
+fn leaving_zen_drops_the_timer_and_plain_zen_has_none() {
+    let mut e = common::ed("hello");
+    e.ex("zen 5");
+    assert!(e.zen() && e.focus_timer().is_some());
+    e.ex("zen");
+    assert!(!e.zen() && e.focus_timer().is_none());
+    e.ex("zen");
+    assert!(e.zen() && e.focus_timer().is_none());
+    e.ex("zen soon");
+    assert!(e.message().is_some_and(|m| m.error));
+    for silly in ["inf", "1e300", "NaN", "-5", "100000"] {
+        let mut e = common::ed("hello");
+        e.ex(&format!("zen {silly}"));
+        assert!(e.message().is_some_and(|m| m.error), ":zen {silly}");
+        assert!(e.focus_timer().is_none(), ":zen {silly}");
+    }
+}

@@ -232,7 +232,14 @@ impl Editor {
         } else if is("options", 3) {
             self.open_settings();
         } else if is("zen", 3) {
-            self.toggle_zen();
+            // at most a day, which also rules out inf and NaN
+            match non_empty(arg.trim()).map(str::parse::<f64>) {
+                None => self.toggle_zen(),
+                Some(Ok(minutes)) if minutes > 0.0 && minutes <= 24.0 * 60.0 => {
+                    self.focus_for(minutes, tinsel::app::time())
+                }
+                Some(_) => self.error("E474: :zen takes minutes to focus for, up to a day, as in :zen 25"),
+            }
         } else if is("Explore", 2) || is("explore", 3) {
             self.leave_zen();
             let dir = match non_empty(arg) {

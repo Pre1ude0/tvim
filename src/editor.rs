@@ -669,6 +669,8 @@ pub struct Editor {
     settings: Option<crate::settings::Settings>,
     // where :options saves, if not the usual config
     config_path: Option<PathBuf>,
+    // :zen N: the timer, its minutes, and whether its end has been shown
+    focus_timer: Option<(tinsel::app::Timer, f64, bool)>,
     pub(crate) file: FileInfo,
     pub options: Options,
     pub(crate) top: Cell<usize>,
@@ -785,6 +787,7 @@ impl Editor {
             noremap: 0,
             keys_told_apart: false,
             sidebar_width: None,
+            focus_timer: None,
             settings: None,
             config_path: None,
             file: FileInfo {

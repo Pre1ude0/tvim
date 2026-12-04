@@ -59,7 +59,7 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("undolist", "undol", "every state the text has been in, undone ones too"),
     ("redo", "red", "redo"),
     ("shell", "sh", "open a shell"),
-    ("zen", "", "only the text, centred"),
+    ("zen", "", "only the text, centred; :zen 25 to focus for 25 minutes"),
     ("git", "", "the git menu: stage, commit, log, branches"),
     ("lsp", "", "the language server for this file, or choose one"),
     ("rename", "ren", "rename what's under the cursor everywhere"),

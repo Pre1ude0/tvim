@@ -245,16 +245,36 @@ impl Editor {
 
     pub(crate) fn leave_zen(&mut self) {
         self.zen = None;
+        self.focus_timer = None;
     }
 
     pub fn toggle_zen(&mut self) {
         match self.zen.take() {
-            Some(focused) => self.explorer_focused = focused,
+            Some(focused) => {
+                self.explorer_focused = focused;
+                self.focus_timer = None;
+            }
             None => {
                 self.zen = Some(self.explorer_focused);
                 self.explorer_focused = false;
             }
         }
+    }
+
+    /// :zen N: zen mode with an N minute timer, started at `now` on the app's clock.
+    pub fn focus_for(&mut self, minutes: f64, now: f64) {
+        if self.zen.is_none() {
+            self.toggle_zen();
+        }
+        let mut timer = tinsel::app::Timer::new(std::time::Duration::from_secs_f64(minutes * 60.0));
+        timer.start_at(now);
+        self.focus_timer = Some((timer, minutes, false));
+        self.info(format!("focusing for {}", minutes_said(minutes)));
+    }
+
+    /// The focus timer and its length in minutes.
+    pub fn focus_timer(&self) -> Option<(&tinsel::app::Timer, f64)> {
+        self.focus_timer.as_ref().map(|(t, m, _)| (t, *m))
     }
 
     pub(crate) fn file_dir(&self) -> PathBuf {
@@ -363,5 +383,18 @@ impl Editor {
         self.message = None;
         self.leave_visual_if_any();
         self.mode = Mode::Normal;
+    }
+}
+
+// 25 minutes, 1 minute, 30 seconds
+fn minutes_said(m: f64) -> String {
+    if m < 1.0 {
+        format!("{} seconds", (m * 60.0).round())
+    } else if m == 1.0 {
+        "1 minute".into()
+    } else if m.fract() == 0.0 {
+        format!("{m} minutes")
+    } else {
+        format!("{m:.1} minutes")
     }
 }
