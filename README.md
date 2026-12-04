@@ -182,6 +182,7 @@ nnoremap <leader>w :w<CR>
 | `formatonsave` | `fos` | off | the language server tidies a file before it's written |
 | `roomy` | `ro` | on | a little space above and below the text |
 | `dim` | | on | fade the sidebar while you're in the file, and the other way round |
+| `minimap` | `mm` | off | the file's shape in braille down the right of each window, the lines in view lit up; click or drag on it to go there |
 | `wrap` | | off | long lines carry on in the rows below; `gj` and `gk` move a row at a time |
 | `linebreak` | `lbr` | off | with `wrap`, break lines between words |
 | `textwidth` | `tw` | 0 | how wide `gq` makes lines, and where typing breaks them |
