@@ -123,6 +123,38 @@ pub fn named(word: &str) -> Option<&'static str> {
         .or_else(|| word.strip_prefix("inv").and_then(flag))
 }
 
+/// `config` with the set words `words` in it: any word on a set line naming the same option
+/// taken out (and the line with it, if that leaves nothing), and one set line for them all
+/// added at the end. Everything else is left as it was.
+pub fn update_config(config: &str, words: &[String]) -> String {
+    let changed: Vec<&str> = words.iter().filter_map(|w| named(w)).collect();
+    let mut out = String::new();
+    for line in config.lines() {
+        let body = line.trim_start().trim_start_matches(':').trim_start();
+        let (cmd, rest) = body.split_once(char::is_whitespace).unwrap_or((body, ""));
+        if !matches!(cmd, "set" | "se") {
+            out.push_str(line);
+            out.push('\n');
+            continue;
+        }
+        let kept: Vec<&str> = rest
+            .split_whitespace()
+            .filter(|w| !named(w).is_some_and(|n| changed.contains(&n)))
+            .collect();
+        if kept.len() == rest.split_whitespace().count() {
+            out.push_str(line);
+            out.push('\n');
+        } else if !kept.is_empty() {
+            let indent = &line[..line.len() - line.trim_start().len()];
+            out.push_str(&format!("{indent}{cmd} {}\n", kept.join(" ")));
+        }
+    }
+    if !words.is_empty() {
+        out.push_str(&format!("set {}\n", words.join(" ")));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -143,5 +175,21 @@ mod tests {
         assert_eq!(named("invrnu"), Some("relativenumber"));
         assert_eq!(named("number!"), Some("number"));
         assert_eq!(named("nothing"), None);
+    }
+
+    #[test]
+    fn saving_touches_only_the_words_for_what_changed() {
+        let config = "\" mine\nset nu rnu\nset ts=8\nnnoremap Q dd\n  set nowrap\n";
+        let out = update_config(config, &["nonumber".into(), "tabstop=4".into()]);
+        assert_eq!(
+            out,
+            "\" mine\nset rnu\nnnoremap Q dd\n  set nowrap\nset nonumber tabstop=4\n"
+        );
+        assert_eq!(update_config("", &["wrap".into()]), "set wrap\n");
+        assert_eq!(
+            update_config("set nu\n", &[]),
+            "set nu\n",
+            "nothing changed, nothing touched"
+        );
     }
 }
