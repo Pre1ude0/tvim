@@ -667,6 +667,8 @@ pub struct Editor {
     sidebar_width: Option<usize>,
     // :options
     settings: Option<crate::settings::Settings>,
+    // where :options saves, if not the usual config
+    config_path: Option<PathBuf>,
     pub(crate) file: FileInfo,
     pub options: Options,
     pub(crate) top: Cell<usize>,
@@ -784,6 +786,7 @@ impl Editor {
             keys_told_apart: false,
             sidebar_width: None,
             settings: None,
+            config_path: None,
             file: FileInfo {
                 final_newline: true,
                 ..FileInfo::default()

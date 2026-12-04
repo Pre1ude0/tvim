@@ -165,7 +165,14 @@ pub enum Act {
     Nothing,
     // :set this word
     Set(String),
+    // nothing changed, so it just closes
     Close,
+    // things changed: ask whether to keep them
+    Ask,
+    // the answer: written to the config, kept for now, or every change undone
+    Save,
+    Keep,
+    Undo,
 }
 
 pub struct Settings {
@@ -173,6 +180,8 @@ pub struct Settings {
     pub(crate) top: Cell<usize>,
     // the options as they were when it opened, to see what's changed and to undo
     pub(crate) before: Options,
+    // asking whether to keep what changed
+    pub(crate) asking: bool,
 }
 
 impl Settings {
@@ -181,6 +190,7 @@ impl Settings {
             selected: 0,
             top: Cell::new(0),
             before: now.clone(),
+            asking: false,
         }
     }
 
@@ -188,8 +198,24 @@ impl Settings {
         self.selected
     }
 
+    pub fn asking(&self) -> bool {
+        self.asking
+    }
+
     /// What `key` asks for, the options being `now`.
     pub fn key(&mut self, key: Key, now: &Options) -> Act {
+        if self.asking {
+            return match key {
+                Key::Char('y' | 's') | Key::Enter => Act::Save,
+                Key::Char('n' | 'k') => Act::Keep,
+                Key::Char('u') => Act::Undo,
+                Key::Esc => {
+                    self.asking = false;
+                    Act::Nothing
+                }
+                _ => Act::Nothing,
+            };
+        }
         let last = SETTINGS.len() - 1;
         let setting = SETTINGS[self.selected];
         match key {
@@ -197,7 +223,11 @@ impl Settings {
             Key::Char('k') | Key::Up | Key::Ctrl('p') | Key::BackTab => self.selected = self.selected.saturating_sub(1),
             Key::Char('g') | Key::Home => self.selected = 0,
             Key::Char('G') | Key::End => self.selected = last,
-            Key::Esc | Key::Char('q') | Key::Ctrl('c') => return Act::Close,
+            Key::Esc | Key::Char('q') | Key::Ctrl('c') if changes(&self.before, now).is_empty() => return Act::Close,
+            Key::Esc | Key::Char('q') | Key::Ctrl('c') => {
+                self.asking = true;
+                return Act::Ask;
+            }
             Key::Char(' ') | Key::Enter if setting.kind == Kind::Switch => return self.flip(setting.name, now),
             Key::Char('h' | 'l') | Key::Left | Key::Right => {
                 let up = matches!(key, Key::Char('l') | Key::Right);
@@ -279,5 +309,21 @@ mod tests {
         assert_eq!(s.key(Key::Left, &o), Act::Nothing, "not below one");
         s.selected = SETTINGS.iter().position(|x| x.name == "timeoutlen").unwrap();
         assert_eq!(s.key(Key::Left, &o), Act::Set("timeoutlen=900".into()));
+    }
+
+    #[test]
+    fn leaving_asks_only_when_something_changed() {
+        let o = Options::default();
+        let mut s = Settings::new(&o);
+        assert_eq!(s.key(Key::Esc, &o), Act::Close);
+        let changed = Options {
+            wrap: true,
+            ..Options::default()
+        };
+        assert_eq!(s.key(Key::Char('q'), &changed), Act::Ask);
+        assert!(s.asking());
+        assert_eq!(s.key(Key::Char('j'), &changed), Act::Nothing, "only the answers count");
+        assert_eq!(s.key(Key::Char('y'), &changed), Act::Save);
+        assert_eq!(changes(&o, &changed), ["wrap"]);
     }
 }

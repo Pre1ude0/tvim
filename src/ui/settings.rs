@@ -53,7 +53,7 @@ pub(super) fn draw(e: &Editor, s: &Settings, frame: &mut Frame, c: &Colors) {
     if inner.height < 4 {
         return;
     }
-    let foot = 1;
+    let foot = if s.asking() { 3 } else { 1 };
     let list = Rect::new(inner.x, inner.y, inner.width, inner.height.saturating_sub(foot + 1));
     let all = lines();
     let at = all
@@ -79,11 +79,42 @@ pub(super) fn draw(e: &Editor, s: &Settings, frame: &mut Frame, c: &Colors) {
         }
     }
     let hints = Rect::new(inner.x, inner.y + inner.height - 1, inner.width, 1);
-    keys(
-        frame,
-        hints,
-        &[("j/k", "move"), ("space", "flip"), ("h/l", "change"), ("q", "done")],
-    );
+    if s.asking() {
+        let ask = Rect::new(inner.x, hints.y - 2, inner.width, 1);
+        let to = e
+            .config_path()
+            .map_or("your config".to_string(), |p| crate::paths::tilde(&p));
+        frame.print(
+            ask,
+            0,
+            &format!(
+                "{} {}",
+                paint(palette::TEXT, "keep these?"),
+                paint(palette::MUTED, &changed.join(" "))
+            ),
+        );
+        frame.print(
+            Rect::new(ask.x, ask.y + 1, ask.width, 1),
+            0,
+            &paint(palette::MUTED, &format!("saving writes them to {to}")),
+        );
+        keys(
+            frame,
+            hints,
+            &[
+                ("y", "save"),
+                ("n", "just for now"),
+                ("u", "undo them"),
+                ("esc", "back"),
+            ],
+        );
+    } else {
+        keys(
+            frame,
+            hints,
+            &[("j/k", "move"), ("space", "flip"), ("h/l", "change"), ("q", "done")],
+        );
+    }
 }
 
 fn setting(e: &Editor, i: usize, chosen: bool, frame: &mut Frame, row: Rect, c: &Colors) {

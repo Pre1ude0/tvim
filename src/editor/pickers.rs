@@ -29,6 +29,16 @@ impl Editor {
         self.settings = Some(crate::settings::Settings::new(&self.options));
     }
 
+    /// Where :options saves, in place of the usual config.
+    pub fn set_config_path(&mut self, path: PathBuf) {
+        self.config_path = Some(path);
+    }
+
+    /// Where :options saves the options.
+    pub fn config_path(&self) -> Option<PathBuf> {
+        self.config_path.clone().or_else(crate::session::config_path)
+    }
+
     pub fn settings(&self) -> Option<&crate::settings::Settings> {
         self.settings.as_ref()
     }
@@ -42,11 +52,52 @@ impl Editor {
     }
 
     fn settings_act(&mut self, act: crate::settings::Act) {
-        use crate::settings::Act;
+        use crate::settings::{Act, changes, set_word, update_config};
+        let Some(before) = self.settings.as_ref().map(|s| s.before.clone()) else {
+            return;
+        };
         match act {
-            Act::Nothing => {}
+            Act::Nothing | Act::Ask => {}
             Act::Set(word) => self.ex(&format!("set {word}")),
             Act::Close => self.settings = None,
+            Act::Keep => {
+                self.settings = None;
+                self.info("kept for now; :options again to save them");
+            }
+            Act::Undo => {
+                let names: Vec<&str> = crate::settings::SETTINGS
+                    .iter()
+                    .map(|s| s.name)
+                    .filter(|n| set_word(n, &before) != set_word(n, &self.options))
+                    .collect();
+                for name in names {
+                    self.ex(&format!("set {}", set_word(name, &before)));
+                }
+                self.settings = None;
+                self.info("put back as they were");
+            }
+            Act::Save => {
+                let words = changes(&before, &self.options);
+                let Some(path) = self.config_path() else {
+                    return self.error("nowhere to save them: HOME isn't set");
+                };
+                let old = std::fs::read_to_string(&path).unwrap_or_default();
+                let written = path
+                    .parent()
+                    .map_or(Ok(()), std::fs::create_dir_all)
+                    .and_then(|()| std::fs::write(&path, update_config(&old, &words)));
+                self.settings = None;
+                match written {
+                    Ok(()) => {
+                        let n = match words.len() {
+                            1 => "1 option".to_string(),
+                            n => format!("{n} options"),
+                        };
+                        self.info(format!("saved {n} to {}", crate::paths::tilde(&path)));
+                    }
+                    Err(e) => self.error(format!("couldn't save them to {}: {e}", path.display())),
+                }
+            }
         }
     }
 
