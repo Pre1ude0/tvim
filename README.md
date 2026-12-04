@@ -160,7 +160,9 @@ inoremap jk <Esc>
 nnoremap <leader>w :w<CR>
 ```
 
-`:set` on its own lists every option with its current value. The ones you're most likely to want:
+`:set` on its own lists every option with its current value. `:options` (or `Space p` and "options") shows them all on one screen instead, grouped, each saying what it does: `space` flips a switch, `h`/`l` step a number, and each change shows straight away. When you leave, it asks whether to keep what you changed: `y` saves it to your config, rewriting only the `set` lines that named those options, `n` keeps it until you quit, and `u` puts everything back.
+
+The ones you're most likely to want:
 
 | Option | Short | Default | |
 | --- | --- | --- | --- |
