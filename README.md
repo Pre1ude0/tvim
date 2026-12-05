@@ -27,8 +27,9 @@ cargo install tvim
 ```
 
 tvim looks for a newer version once a day. Installed by the script, it offers to update itself
-when it starts; installed by Homebrew or cargo, it says what to run. `tvim --update` checks
-straight away, and `set noupdatecheck` in your config stops it looking.
+when it starts, the TVIM logo turning pink block by block as the new one downloads and goes in;
+installed by Homebrew or cargo, it says what to run. `tvim --update`
+checks straight away, and `set noupdatecheck` in your config stops it looking.
 
 ## Opening files
 
