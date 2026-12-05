@@ -4,7 +4,9 @@ version = 4
 
 [[package]]
 name = "tinsel"
-version = "1.3.0"
+version = "1.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "82f2f71c9daed9461ba75b2dcc1516feba466c5c362067d5a42a5fe06ae5e428"
 
 [[package]]
 name = "tvim"
