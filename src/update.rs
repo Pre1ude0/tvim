@@ -433,7 +433,12 @@ fn building<T>(version: &str, work: impl FnOnce(&AtomicU32) -> Result<T, String>
 /// The new binary goes beside the old one and is renamed over it, so a failure at any point
 /// leaves the old one as it was.
 pub fn update_in(dir: &Path, version: &str) -> Option<PathBuf> {
-    update_from(RELEASES, dir, version)
+    // debug builds can update from a local folder of releases, for trying it end to end
+    let releases = std::env::var("TVIM_RELEASES")
+        .ok()
+        .filter(|_| cfg!(debug_assertions))
+        .unwrap_or_else(|| RELEASES.to_string());
+    update_from(&releases, dir, version)
 }
 
 /// As update_in, downloading from `releases`, which tests point at a folder of their own.
