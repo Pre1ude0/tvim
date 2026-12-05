@@ -15,6 +15,7 @@ pub mod fold;
 pub mod format;
 pub mod git;
 pub mod gitmenu;
+pub mod glog;
 pub mod grep;
 pub mod help;
 pub mod json;
