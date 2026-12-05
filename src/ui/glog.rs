@@ -5,8 +5,8 @@ use tinsel::app::{Frame, Modal, Panel, Rect};
 use tinsel::style::sample;
 use tinsel::{bold, mix, paint, palette};
 
-use super::Colors;
 use super::gitmenu::{diff_line, mark_row};
+use super::{Colors, mouse};
 use crate::glog::{Glog, date_of, month_of};
 
 const MONTHS: [&str; 12] = [
@@ -123,6 +123,7 @@ fn year(g: &Glog, frame: &mut Frame, area: Rect, c: &Colors) {
             let n = counts.get(&day).copied().unwrap_or(0);
             let cell = Rect::new(x0 + w * step, area.y + 1 + r, 1, 1);
             frame.print(cell, 0, &square(n, most, chosen == Some(day), c));
+            mouse::glog_day(day, cell);
         }
     }
 }
@@ -180,6 +181,7 @@ fn commits(g: &Glog, frame: &mut Frame, list: Rect, c: &Colors) {
         if i == g.selected() {
             mark_row(frame, row, c);
         }
+        mouse::glog_row(i, row);
         let who = format!("{} · {}", commit.author, commit.ago);
         let room = list.width.saturating_sub(tinsel::text::width(&who) + 2);
         let subject_room = room.saturating_sub(commit.id.len() + 3);

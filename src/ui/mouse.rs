@@ -27,6 +27,9 @@ pub(super) struct Hits {
     maps: Vec<(usize, Rect, usize)>,
     // :options' rows, by the setting each is
     settings: Vec<(usize, Rect)>,
+    // :Glog's days, and its commits' rows
+    glog_days: Vec<(i64, Rect)>,
+    glog_rows: Vec<(usize, Rect)>,
 }
 
 thread_local! {
@@ -61,6 +64,14 @@ pub(super) fn setting(index: usize, row: Rect) {
     HITS.with(|h| h.borrow_mut().settings.push((index, row)));
 }
 
+pub(super) fn glog_day(day: i64, cell: Rect) {
+    HITS.with(|h| h.borrow_mut().glog_days.push((day, cell)));
+}
+
+pub(super) fn glog_row(index: usize, row: Rect) {
+    HITS.with(|h| h.borrow_mut().glog_rows.push((index, row)));
+}
+
 pub(super) fn tab(index: usize, rect: Rect) {
     HITS.with(|h| h.borrow_mut().tabs.push((index, rect)));
 }
@@ -81,6 +92,10 @@ pub(super) enum Drag {
 /// Sends `m` to whatever's under it, and returns what's held for the drags that follow.
 pub(super) fn handle(e: &mut Editor, m: &Mouse, held: Option<Drag>) -> Option<Drag> {
     let hits = HITS.with(|h| h.borrow().clone());
+    if e.glog().is_some() {
+        glog(e, &hits, m);
+        return None;
+    }
     if e.settings().is_some() {
         if m.kind == MouseKind::Click {
             if let Some(&(i, _)) = hits.settings.iter().find(|(_, r)| r.contains(m.x, m.y)) {
@@ -134,6 +149,29 @@ pub(super) fn handle(e: &mut Editor, m: &Mouse, held: Option<Drag>) -> Option<Dr
             None
         }
         _ => None,
+    }
+}
+
+// :Glog: a click picks a day or a commit, and the wheel moves through the commits
+fn glog(e: &mut Editor, hits: &Hits, m: &Mouse) {
+    let (x, y) = (m.x, m.y);
+    match m.kind {
+        MouseKind::Click => {
+            if let Some(&(day, _)) = hits.glog_days.iter().find(|(_, r)| r.contains(x, y)) {
+                e.glog_select_day(day);
+            } else if let Some(&(i, _)) = hits.glog_rows.iter().find(|(_, r)| r.contains(x, y)) {
+                e.glog_select(i);
+            }
+        }
+        MouseKind::ScrollUp | MouseKind::ScrollDown => {
+            let at = e.glog().map_or(0, |g| g.selected());
+            let to = match m.kind {
+                MouseKind::ScrollUp => at.saturating_sub(1),
+                _ => at + 1,
+            };
+            e.glog_select(to);
+        }
+        _ => {}
     }
 }
 

@@ -4,8 +4,10 @@ use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use common::temp;
+use tinsel::app::{App, Event, Mouse, MouseKind};
 use tvim::Editor;
 use tvim::keys::parse;
+use tvim::ui::Tvim;
 
 const DAY: u64 = 86_400;
 
@@ -87,6 +89,49 @@ fn a_commit_from_before_a_rename_shows_what_it_changed() {
 }
 
 #[test]
+fn the_wheel_and_keys_move_through_commits_and_scroll_what_changed() {
+    let root = repo("glog-wheel");
+    let mut e = Editor::open(&root.join("b.txt")).unwrap();
+    e.ex("Glog");
+    e.wait_for_glog();
+    let mut t = Tvim::new(e);
+    let screen = tinsel::with_color_mode(tinsel::ColorMode::None, || tinsel::app::snapshot(&t, 130, 34).plain());
+    let (y, line) = screen
+        .lines()
+        .enumerate()
+        .find(|(_, l)| l.contains("add three"))
+        .expect("listed");
+    let x = line.find("add three").map(|b| line[..b].chars().count()).unwrap();
+    let at = |t: &Tvim| t.editor.glog().unwrap().selected();
+    let wheel = |t: &mut Tvim, kind| t.event(&Event::Mouse(Mouse::new(kind, x, y)));
+    wheel(&mut t, MouseKind::ScrollDown);
+    wheel(&mut t, MouseKind::ScrollDown);
+    assert_eq!(at(&t), 2);
+    wheel(&mut t, MouseKind::ScrollUp);
+    assert_eq!(at(&t), 1);
+    for _ in 0..3 {
+        wheel(&mut t, MouseKind::ScrollUp);
+    }
+    assert_eq!(at(&t), 0, "no further than the newest");
+
+    let e = &mut t.editor;
+    e.keys(&parse("G"));
+    assert_eq!(e.glog().unwrap().selected(), 3, "the oldest");
+    e.keys(&parse("g"));
+    assert_eq!(e.glog().unwrap().selected(), 0);
+    e.wait_for_glog();
+    let scroll = |e: &Editor| e.glog().unwrap().peek().map(|(_, s)| s);
+    e.keys(&parse("J"));
+    assert_eq!(scroll(e), Some(3));
+    e.keys(&parse("<PageDown>"));
+    assert_eq!(scroll(e), Some(13));
+    e.keys(&parse("K<C-u>"));
+    assert_eq!(scroll(e), Some(0));
+    e.keys(&parse("K"));
+    assert_eq!(scroll(e), Some(0), "no further than the top");
+}
+
+#[test]
 fn keys_move_through_commits_and_days() {
     let root = repo("glog-keys");
     let mut e = Editor::open(&root.join("b.txt")).unwrap();
@@ -150,4 +195,37 @@ fn outside_a_repo_it_says_so() {
         e.message()
             .is_some_and(|m| m.error && m.text.contains("not in a git repository"))
     );
+}
+
+#[test]
+fn the_year_shows_the_days_and_a_click_picks_one() {
+    let root = repo("glog-click");
+    let mut e = Editor::open(&root.join("b.txt")).unwrap();
+    e.ex("Glog");
+    e.wait_for_glog();
+    let mut t = Tvim::new(e);
+    let shown =
+        |t: &Tvim| tinsel::with_color_mode(tinsel::ColorMode::None, || tinsel::app::snapshot(t, 130, 34).plain());
+    let screen = shown(&t);
+    assert!(
+        screen.contains("history of b.txt") && screen.contains("4 commits"),
+        "{screen}"
+    );
+    assert_eq!(screen.matches('◆').count(), 1, "the chosen commit's day:\n{screen}");
+    assert_eq!(screen.matches('■').count(), 2, "the other days with commits:\n{screen}");
+    // the oldest commit's day: the first ■ to the left of the others
+    let (y, x) = screen
+        .lines()
+        .enumerate()
+        .flat_map(|(y, l)| {
+            l.chars()
+                .enumerate()
+                .filter(|(_, c)| *c == '■')
+                .map(move |(x, _)| (y, x))
+        })
+        .min_by_key(|&(_, x)| x)
+        .unwrap();
+    t.event(&Event::Mouse(Mouse::new(MouseKind::Click, x, y)));
+    assert_eq!(t.editor.glog().unwrap().selected(), 3, "start a, 40 days ago");
+    assert!(shown(&t).contains("start a"));
 }

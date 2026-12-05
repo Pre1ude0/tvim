@@ -238,6 +238,18 @@ impl Editor {
         }
     }
 
+    pub fn glog_select_day(&mut self, day: i64) {
+        if let Some(g) = self.glog.as_mut() {
+            g.select_day(day);
+        }
+    }
+
+    pub fn glog_select(&mut self, index: usize) {
+        if let Some(g) = self.glog.as_mut() {
+            g.select(index);
+        }
+    }
+
     pub(super) fn glog_input(&mut self, input: Input) {
         let Input::Key(key) = input else { return };
         let Some(g) = self.glog.as_mut() else { return };
