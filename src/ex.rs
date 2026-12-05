@@ -231,6 +231,8 @@ impl Editor {
             self.pick_recent();
         } else if is("options", 3) {
             self.open_settings();
+        } else if is("shot", 4) {
+            self.shot(range);
         } else if is("zen", 3) {
             // at most a day, which also rules out inf and NaN
             match non_empty(arg.trim()).map(str::parse::<f64>) {
@@ -1157,7 +1159,7 @@ pub(crate) fn map_command(name: &str, bang: bool) -> Option<(Vec<MapMode>, MapKi
 
 fn is_known(word: &str) -> bool {
     [
-        "set", "se", "shell", "sh", "stop", "st", "suspend", "sus", "sp", "spl", "spli", "split", "sor", "sort",
+        "set", "se", "shell", "sh", "stop", "st", "suspend", "sus", "sp", "spl", "spli", "split", "sor", "sort", "shot",
     ]
     .contains(&word)
 }

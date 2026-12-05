@@ -7,6 +7,53 @@ impl Editor {
         self.screen.set((width, height));
     }
 
+    /// :shot: copies a picture of the lines in `range`, or those in view, to the clipboard.
+    /// It's drawn on another thread.
+    pub(crate) fn shot(&mut self, range: Option<(usize, usize)>) {
+        if self.shot.is_some() {
+            return self.info("still drawing the last picture");
+        }
+        let (from, to) = range.unwrap_or_else(|| {
+            let top = self.top.get();
+            (top, top + self.text_rows().saturating_sub(1))
+        });
+        let to = to.min(self.buf.last_row());
+        let page = crate::ui::shot::page(self, from, to);
+        let said = if from == to {
+            format!("a picture of line {} copied", from + 1)
+        } else {
+            format!("a picture of lines {}–{} copied", from + 1, to + 1)
+        };
+        self.info("drawing a picture…");
+        self.shot = Some((tinsel::app::Job::spawn(move || crate::ui::shot::copy(&page)), said));
+        #[cfg(test)]
+        self.wait_for_shot();
+    }
+
+    pub(super) fn shot_tick(&mut self) {
+        let Some(done) = self.shot.as_mut().and_then(|(job, _)| job.poll()) else {
+            return;
+        };
+        if let Some((_, said)) = self.shot.take() {
+            self.shot_done(Some(done), said);
+        }
+    }
+
+    /// Waits for :shot's picture to be drawn.
+    pub fn wait_for_shot(&mut self) {
+        if let Some((job, said)) = self.shot.take() {
+            self.shot_done(job.wait(), said);
+        }
+    }
+
+    fn shot_done(&mut self, done: Option<Result<(), String>>, said: String) {
+        match done {
+            Some(Ok(())) => self.info(said),
+            Some(Err(why)) => self.error(why),
+            None => self.error("couldn't draw the picture"),
+        }
+    }
+
     pub fn text_rows(&self) -> usize {
         self.screen.get().1.saturating_sub(2).max(1)
     }

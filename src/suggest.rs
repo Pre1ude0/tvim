@@ -60,6 +60,11 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("redo", "red", "redo"),
     ("shell", "sh", "open a shell"),
     ("zen", "", "only the text, centred; :zen 25 to focus for 25 minutes"),
+    (
+        "shot",
+        "",
+        "a picture of the code on the clipboard, or of the lines given",
+    ),
     ("git", "", "the git menu: stage, commit, log, branches"),
     ("lsp", "", "the language server for this file, or choose one"),
     ("rename", "ren", "rename what's under the cursor everywhere"),

@@ -4,6 +4,7 @@ mod minimap;
 mod mouse;
 mod overlays;
 mod settings;
+pub(crate) mod shot;
 mod sky;
 mod zen;
 

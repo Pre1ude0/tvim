@@ -671,6 +671,8 @@ pub struct Editor {
     config_path: Option<PathBuf>,
     // :Glog
     glog: Option<crate::glog::Glog>,
+    // :shot drawing on another thread, and the message for when it's done
+    shot: Option<(tinsel::app::Job<Result<(), String>>, String)>,
     // :zen N: the timer, its minutes, and whether its end has been shown
     focus_timer: Option<(tinsel::app::Timer, f64, bool)>,
     pub(crate) file: FileInfo,
@@ -790,6 +792,7 @@ impl Editor {
             keys_told_apart: false,
             sidebar_width: None,
             focus_timer: None,
+            shot: None,
             glog: None,
             settings: None,
             config_path: None,
@@ -1066,6 +1069,7 @@ impl Editor {
         if let Some(g) = self.glog.as_mut() {
             g.tick();
         }
+        self.shot_tick();
         self.sync_languages();
     }
 
