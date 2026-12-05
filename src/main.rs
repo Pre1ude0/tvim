@@ -21,6 +21,8 @@ usage: tvim [options] [file or folder]
   -h, --help    show this and exit
   -V, --version show the version and exit
   --update      update to the latest tvim, or say how
+  --glog        the file's history, a year of days and every commit,
+                or the repository's with no file
 
 settings are read from ~/.config/tvim/config, one :set or :map line each;
 `set noupdatecheck` there stops tvim looking for newer versions";
@@ -29,6 +31,7 @@ fn main() -> ExitCode {
     let mut file: Option<PathBuf> = None;
     let mut start: Option<String> = None;
     let mut options = true;
+    let mut glog = false;
     for arg in std::env::args().skip(1) {
         let flag = options && (arg.starts_with('+') || arg.starts_with('-') && arg.len() > 1);
         match arg.as_str() {
@@ -52,6 +55,7 @@ fn main() -> ExitCode {
                     ExitCode::FAILURE
                 };
             }
+            "--glog" => glog = true,
             "--" => options = false,
             a if a.starts_with('+') => start = Some(a[1..].to_string()),
             a if a.starts_with('-') && a.len() > 1 => {
@@ -88,6 +92,12 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             }
         },
+        // the repository's history, over an empty editor rather than the last session
+        None if glog => {
+            let mut e = Editor::new();
+            e.set_recent(recent);
+            e
+        }
         None => {
             let mut e = Editor::new();
             e.set_recent(recent);
@@ -102,6 +112,15 @@ fn main() -> ExitCode {
     if let Some(start) = start {
         go_to(&mut editor, &start);
     }
+    if glog {
+        let whole = file.as_ref().is_none_or(|f| f.is_dir());
+        editor.open_glog(whole);
+        if editor.glog().is_none() {
+            let why = editor.message().map_or(String::new(), |m| m.text.clone());
+            tinsel::error(&format!("no history to show: {why}"));
+            return ExitCode::FAILURE;
+        }
+    }
     editor.set_undo_dir(state.as_ref().map(|d| d.join("undo")));
     if let Some(problem) = problem {
         editor.show_error(&problem);
@@ -115,9 +134,11 @@ fn main() -> ExitCode {
         update::check_in_background(dir);
     }
 
+    // tvim --glog on its own started from nothing, so it leaves the last session as it was
+    let keep_session = glog && file.is_none();
     match app::run(Tvim::new(editor)) {
         Ok(mut tvim) => {
-            if let Some(dir) = &state {
+            if let Some(dir) = state.as_ref().filter(|_| !keep_session) {
                 if let Err(e) = tvim.editor.save_state(dir) {
                     tinsel::error(&format!("couldn't save the session in {}: {e}", dir.display()));
                 }
