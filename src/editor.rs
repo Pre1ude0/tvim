@@ -669,6 +669,8 @@ pub struct Editor {
     settings: Option<crate::settings::Settings>,
     // where :options saves, if not the usual config
     config_path: Option<PathBuf>,
+    // :Glog
+    glog: Option<crate::glog::Glog>,
     // :zen N: the timer, its minutes, and whether its end has been shown
     focus_timer: Option<(tinsel::app::Timer, f64, bool)>,
     pub(crate) file: FileInfo,
@@ -788,6 +790,7 @@ impl Editor {
             keys_told_apart: false,
             sidebar_width: None,
             focus_timer: None,
+            glog: None,
             settings: None,
             config_path: None,
             file: FileInfo {
@@ -1060,6 +1063,9 @@ impl Editor {
             g.refresh();
         }
         self.git_menu_tick();
+        if let Some(g) = self.glog.as_mut() {
+            g.tick();
+        }
         self.sync_languages();
     }
 

@@ -255,7 +255,7 @@ fn entries(m: &GitMenu, frame: &mut Frame, list: Rect, c: &Colors) {
     }
 }
 
-fn diff_line(l: &str) -> String {
+pub(super) fn diff_line(l: &str) -> String {
     let head = [
         "diff ",
         "index ",

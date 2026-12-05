@@ -18,12 +18,13 @@ impl Editor {
         self.noremap -= 1;
     }
 
-    /// Whether a picker, a menu, the palette, the git menu or :options is open and takes
-    /// the keys.
+    /// Whether a picker, menu, the palette, the git menu, :Glog or :options is open and
+    /// takes the keys.
     pub fn overlay_open(&self) -> bool {
         self.git_menu.is_some()
             || self.menu.is_some()
             || self.palette.is_some()
+            || self.glog.is_some()
             || self.settings.is_some()
             || self.finder.is_some()
             || self.grep.is_some()
@@ -177,6 +178,9 @@ impl Editor {
         }
         if self.palette.is_some() {
             return self.palette_input(input);
+        }
+        if self.glog.is_some() {
+            return self.glog_input(input);
         }
         if self.settings.is_some() {
             return self.settings_input(input);

@@ -77,6 +77,11 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("cnext", "cn", "the next place in the quickfix list"),
     ("cprevious", "cp", "the previous place in the quickfix list"),
     ("Gdiff", "", "the file as of HEAD beside it, compared"),
+    (
+        "Glog",
+        "",
+        "the file's history: a year of days and every commit; ! for the repo's",
+    ),
     ("diffthis", "difft", "compare this window with another, as each does it"),
     ("diffoff", "diffo", "stop comparing this window, or ! every window"),
     ("preview", "prev", "show or hide a markdown preview"),

@@ -1,4 +1,5 @@
 mod gitmenu;
+mod glog;
 mod minimap;
 mod mouse;
 mod overlays;
@@ -590,6 +591,9 @@ fn draw_with(e: &Editor, frame: &mut Frame, hints: bool) {
     if let Some(m) = e.git_menu() {
         typing_at = gitmenu::draw(m, frame, &c);
     }
+    if let Some(g) = e.glog() {
+        glog::draw(g, frame, &c);
+    }
     if let Some(s) = e.settings() {
         settings::draw(e, s, frame, &c);
     }
@@ -617,6 +621,7 @@ fn draw_with(e: &Editor, frame: &mut Frame, hints: bool) {
         || d.body.width == 0
         || e.preview_focused()
         || e.image().is_some()
+        || e.glog().is_some()
         || e.settings().is_some()
     {
         None

@@ -197,4 +197,62 @@ impl Editor {
             }
         }
     }
+
+    /// :Glog: the file's history, or the repo's with `whole` or no file.
+    pub fn open_glog(&mut self, whole: bool) {
+        let file = self.file.path.clone().filter(|_| !whole);
+        // the file's repo, else the sidebar's, else the working directory's
+        let dir = match (&self.file.path, &self.explorer) {
+            (Some(_), _) => self.file_dir(),
+            (None, Some(x)) => x.root().to_path_buf(),
+            (None, None) => cwd(),
+        };
+        match crate::glog::Glog::open(file.as_deref(), &dir, crate::glog::today()) {
+            Ok(g) => {
+                self.reset_for_picker();
+                self.glog = Some(g);
+            }
+            Err(why) => self.error(why),
+        }
+    }
+
+    pub fn glog(&self) -> Option<&crate::glog::Glog> {
+        self.glog.as_ref()
+    }
+
+    /// Waits for :Glog's history to be read, for tests.
+    pub fn wait_for_glog(&mut self) {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while self
+            .glog
+            .as_ref()
+            .is_some_and(|g| !g.loaded() || g.peek().is_none() && !g.commits().is_empty())
+        {
+            if std::time::Instant::now() > deadline {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            if let Some(g) = self.glog.as_mut() {
+                g.tick();
+            }
+        }
+    }
+
+    pub(super) fn glog_input(&mut self, input: Input) {
+        let Input::Key(key) = input else { return };
+        let Some(g) = self.glog.as_mut() else { return };
+        match g.key(key) {
+            crate::glog::Want::Nothing => {}
+            crate::glog::Want::Close => self.glog = None,
+            crate::glog::Want::Compare { id, path } => {
+                let lines = g.file_at(&id, &path);
+                let name = g.name();
+                self.glog = None;
+                match lines {
+                    Ok(lines) => self.compare_beside(format!("{name} @ {id}"), &lines),
+                    Err(why) => self.error(why),
+                }
+            }
+        }
+    }
 }

@@ -311,6 +311,8 @@ impl Editor {
             self.show_registers();
         } else if is("marks", 4) {
             self.show_marks();
+        } else if name == "Glog" || name == "Gclog" {
+            self.open_glog(force);
         } else if name == "Gdiff" || name == "Gvdiffsplit" {
             self.diff_head();
         } else if is("diffthis", 5) {
