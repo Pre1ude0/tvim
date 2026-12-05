@@ -1,6 +1,6 @@
 //! Keeping tvim up to date: how it was installed, whether a newer release is available, and for an
-//! install by install.sh, updating it in place: download, unpack and swap the binary, drawn as
-//! a tinsel step list.
+//! install by install.sh, updating it in place: download, unpack and swap the binary, shown as
+//! the TVIM logo turning from grey to pink a block at a time.
 //!
 //! A check runs in the background at most once a day and keeps what it found in the state
 //! folder, so the next launch can offer it without waiting on the network. Checks ask GitHub
@@ -9,9 +9,11 @@
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use tinsel::{Block, Card, Live, Region, bold, mix, paint, palette};
+use tinsel::{Block, Card, Region, bold, mix, paint, palette};
 
 const RELEASES: &str = "https://github.com/borhara/tvim/releases";
 const DAY: u64 = 24 * 60 * 60;
@@ -228,6 +230,9 @@ const LOGO: [&str; 5] = [
     "  █     █   ███ █   █",
 ];
 
+// the fastest a block turns pink, about a second for the whole logo
+const BLOCK_STEP: Duration = Duration::from_millis(25);
+
 /// The logo's blocks as (row, column), in the order they turn pink: column by column from the
 /// left, top to bottom in each.
 fn blocks() -> Vec<(usize, usize)> {
@@ -353,74 +358,99 @@ impl Drop for Keys {
     }
 }
 
-/// Downloads `version` for this machine, unpacks it, and swaps it in for the tvim in `dir`,
-/// as a step list ending in a card. The new binary goes beside the old one and is renamed over
-/// it, so a failure at any point leaves the old one as it was.
+/// What the update is doing at `progress` thousandths.
+fn doing(progress: u32, version: &str) -> String {
+    if progress < 900 {
+        format!("downloading tvim v{version}  {}%", progress / 9)
+    } else if progress < 930 {
+        "unpacking".into()
+    } else if progress < 1000 {
+        "installing".into()
+    } else {
+        format!("installed tvim v{version}")
+    }
+}
+
+/// Runs `work` under the logo, turning blocks pink as the progress it reports goes up. On
+/// success it waits for the last block before returning. The last frame stays.
+fn building<T>(version: &str, work: impl FnOnce(&AtomicU32) -> Result<T, String>) -> Result<T, String> {
+    let total = blocks().len();
+    let (progress, drawn) = (Arc::new(AtomicU32::new(0)), Arc::new(AtomicUsize::new(0)));
+    let (told, shown_out, version) = (progress.clone(), drawn.clone(), version.to_string());
+    // blocks shown, when the last one turned, and the pacing clock, which runs while the
+    // update is ahead so a late frame catches up
+    let (mut shown, mut lit_at, mut paced) = (0, Instant::now(), Instant::now());
+    println!();
+    let region = Region::new(move || {
+        let p = told.load(Ordering::Relaxed).min(1000);
+        let target = total * p as usize / 1000;
+        if shown >= target {
+            paced = Instant::now();
+        }
+        let due = (paced.elapsed().as_millis() / BLOCK_STEP.as_millis()) as usize;
+        let turned = due.min(target.saturating_sub(shown));
+        if turned > 0 {
+            shown += turned;
+            paced += BLOCK_STEP * turned as u32;
+            lit_at = Instant::now();
+            shown_out.store(shown, Ordering::Relaxed);
+        }
+        let flash = 1.0 - (lit_at.elapsed().as_secs_f32() / 0.2).min(1.0);
+        let mut frame = Block::new();
+        for row in logo(shown, flash) {
+            frame.push(row);
+        }
+        frame.push(String::new());
+        let mark = if shown == total { "✦" } else { "✧" };
+        frame.push(format!(
+            "  {} {}",
+            paint(palette::ROSE, mark),
+            paint(
+                palette::SOFT,
+                &doing(if shown == total { p } else { p.min(999) }, &version)
+            )
+        ));
+        frame
+    })
+    .fps(60)
+    .keep();
+    let done = work(&progress);
+    if done.is_ok() {
+        progress.store(1000, Ordering::Relaxed);
+        let began = Instant::now();
+        while drawn.load(Ordering::Relaxed) < total && began.elapsed() < Duration::from_secs(4) {
+            std::thread::sleep(Duration::from_millis(15));
+        }
+        // a beat for the last block's flash
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    region.finish();
+    println!();
+    done
+}
+
+/// Downloads `version` for this machine, unpacks it, and swaps it in for the tvim in `dir`.
+/// The new binary goes beside the old one and is renamed over it, so a failure at any point
+/// leaves the old one as it was.
 pub fn update_in(dir: &Path, version: &str) -> Option<PathBuf> {
     update_from(RELEASES, dir, version)
 }
 
 /// As update_in, downloading from `releases`, which tests point at a folder of their own.
 fn update_from(releases: &str, dir: &Path, version: &str) -> Option<PathBuf> {
-    let Some(name) = archive(std::env::consts::ARCH, std::env::consts::OS) else {
-        tinsel::error("there's no prebuilt tvim for this machine: use cargo install tvim");
-        return None;
-    };
-    let work = match private_dir(&std::env::temp_dir(), "tvim-update") {
-        Ok(dir) => dir,
-        Err(e) => {
-            tinsel::error(&format!("couldn't make a folder to update in: {e}"));
-            return None;
+    match building(version, |progress| fetch(releases, dir, version, progress)) {
+        Ok(tvim) => {
+            let shown = crate::paths::tilde(dir);
+            Card::success(&format!("updated to tvim v{version}"))
+                .kv("in", &shown)
+                .print();
+            Some(tvim)
         }
-    };
-    let live = Live::new("tvim", format!("v{version}")).no_history().no_notify();
-    let (download, unpack, install) = (live.step("Download"), live.step("Unpack"), live.step("Install"));
-    let tvim = dir.join("tvim");
-    let ok = download
-        .run(
-            Command::new("curl")
-                .args(["-fsSL", "--max-time", "120", "-o"])
-                .arg(work.join(&name))
-                .arg(format!("{releases}/download/v{version}/{name}")),
-        )
-        .is_ok()
-        && unpack
-            .run(
-                Command::new("tar")
-                    .arg("xzf")
-                    .arg(work.join(&name))
-                    .arg("-C")
-                    .arg(&work),
-            )
-            .is_ok()
-        && {
-            install.start();
-            install.detail(dir.display().to_string());
-            // checked before it replaces anything
-            let new = work.join("tvim");
-            let swapped = if is_ok_version(&new, version) {
-                swap(&new, &tvim).map_err(|e| e.to_string())
-            } else {
-                Err(format!("the download isn't tvim v{version}"))
-            };
-            match &swapped {
-                Ok(()) => install.done(),
-                Err(why) => install.fail(why.clone()),
-            }
-            swapped.is_ok()
-        };
-    let _ = std::fs::remove_dir_all(&work);
-    if !ok {
-        live.finish();
-        return None;
+        Err(why) => {
+            tinsel::error(&why);
+            None
+        }
     }
-    let home = std::env::var("HOME").ok().filter(|h| !h.is_empty());
-    let shown = match home.as_deref().and_then(|h| dir.strip_prefix(h).ok()) {
-        Some(rest) => format!("~/{}", rest.display()),
-        None => dir.display().to_string(),
-    };
-    live.finish_with_card(Card::success(&format!("updated to tvim v{version}")).kv("in", &shown));
-    Some(tvim)
 }
 
 /// A new folder in `parent` that only this user can get into, to unpack a download in. It's
@@ -540,6 +570,92 @@ pub fn now_or_say() -> bool {
             true
         }
     }
+}
+
+/// Downloads, unpacks and swaps in `version`, keeping `progress` in thousandths: up to 900
+/// while downloading, 930 once unpacked, and 1000 when it's in.
+fn fetch(releases: &str, dir: &Path, version: &str, progress: &AtomicU32) -> Result<PathBuf, String> {
+    let name = archive(std::env::consts::ARCH, std::env::consts::OS)
+        .ok_or("there's no prebuilt tvim for this machine: use cargo install tvim")?;
+    let work = private_dir(&std::env::temp_dir(), "tvim-update")
+        .map_err(|e| format!("couldn't make a folder to update in: {e}"))?;
+    let tvim = dir.join("tvim");
+    let url = format!("{releases}/download/v{version}/{name}");
+    let done = download(&url, &work.join(&name), progress)
+        .map_err(|why| format!("couldn't download tvim v{version}{why}"))
+        .and_then(|()| {
+            let unpacked = Command::new("tar")
+                .arg("xzf")
+                .arg(work.join(&name))
+                .arg("-C")
+                .arg(&work)
+                .stdin(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .is_ok_and(|s| s.success());
+            if !unpacked {
+                return Err(format!("couldn't unpack tvim v{version}"));
+            }
+            progress.store(930, Ordering::Relaxed);
+            let new = work.join("tvim");
+            if !is_ok_version(&new, version) {
+                return Err(format!("the download isn't tvim v{version}"));
+            }
+            swap(&new, &tvim).map_err(|e| format!("couldn't put tvim v{version} in {}: {e}", dir.display()))
+        });
+    let _ = std::fs::remove_dir_all(&work);
+    done?;
+    progress.store(1000, Ordering::Relaxed);
+    Ok(tvim)
+}
+
+/// Downloads `url` to `to` with curl, setting `progress` up to 900. The error is curl's
+/// message after a colon, or empty.
+fn download(url: &str, to: &Path, progress: &AtomicU32) -> Result<(), String> {
+    use std::io::Read;
+    let mut curl = Command::new("curl")
+        .args(["-fL", "--progress-bar", "--max-time", "120", "-o"])
+        .arg(to)
+        .arg(url)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!(": couldn't run curl: {e}"))?;
+    let mut said = String::new();
+    if let Some(mut err) = curl.stderr.take() {
+        let mut chunk = [0u8; 512];
+        while let Ok(n) = err.read(&mut chunk) {
+            if n == 0 {
+                break;
+            }
+            said.push_str(&String::from_utf8_lossy(&chunk[..n]));
+            if let Some(p) = percent_in(&said) {
+                progress.store((p * 9.0) as u32, Ordering::Relaxed);
+            }
+            // keep only the bar's last redraw
+            if let Some(i) = said.rfind('\r') {
+                said.drain(..i);
+            }
+        }
+    }
+    let ok = curl.wait().is_ok_and(|s| s.success());
+    if ok {
+        return Ok(());
+    }
+    let why = said
+        .lines()
+        .rev()
+        .find_map(|l| l.trim().strip_prefix("curl: ").map(str::to_string));
+    Err(why.map(|w| format!(": {w}")).unwrap_or_default())
+}
+
+/// The percent at the end of curl's last progress bar, as in `#####     42.5%`.
+fn percent_in(said: &str) -> Option<f32> {
+    said.rsplit(['\r', '\n']).find_map(|part| {
+        let share = part.trim().strip_suffix('%')?;
+        share.rsplit(' ').next()?.parse().ok()
+    })
 }
 
 #[cfg(test)]
@@ -694,7 +810,16 @@ mod tests {
         release("9.0.3", "9.0.3");
         assert_eq!(update_from(&url, &bin, "9.0.3"), Some(tvim.clone()));
         assert!(is_ok_version(&tvim, "9.0.3"));
+
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn curls_bar_says_how_far_the_download_has_got() {
+        assert_eq!(percent_in("\r####          12.5%\r########      42.0%"), Some(42.0));
+        let failed = "\r#####   55.1%\ncurl: (22) The requested URL returned error: 404\n";
+        assert_eq!(percent_in(failed), Some(55.1));
+        assert_eq!(percent_in(""), None);
     }
 
     #[test]
@@ -735,6 +860,14 @@ mod tests {
             assert_ne!(logo(3, 0.0), logo(0, 0.0), "lit blocks are drawn otherwise");
             assert_eq!(logo(0, 0.0), logo(0, 1.0), "with none lit, nothing flashes");
         });
+    }
+
+    #[test]
+    fn what_an_update_is_doing_follows_its_progress() {
+        assert_eq!(doing(450, "9.0.0"), "downloading tvim v9.0.0  50%");
+        assert_eq!(doing(910, "9.0.0"), "unpacking");
+        assert_eq!(doing(930, "9.0.0"), "installing");
+        assert_eq!(doing(1000, "9.0.0"), "installed tvim v9.0.0");
     }
 
     #[test]
