@@ -1,6 +1,6 @@
 //! Keeping tvim up to date: how it was installed, whether a newer release is available, and for an
 //! install by install.sh, updating it in place: download, unpack and swap the binary, drawn as
-//! a tinsel step list under a strip of stars.
+//! a tinsel step list.
 //!
 //! A check runs in the background at most once a day and keeps what it found in the state
 //! folder, so the next launch can offer it without waiting on the network. Checks ask GitHub
@@ -9,7 +9,7 @@
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tinsel::{Block, Card, Live, Region, bold, mix, paint, palette};
 
@@ -220,20 +220,50 @@ pub fn check_in_background(dir: &Path) {
     });
 }
 
-/// A row like the skyline along the bottom of tvim, at `t` seconds: dim dots, stars fading up
-/// through ⋆ ✧ ✦ and back. Busier and quicker than the editor's, for a moment of news.
-fn skyline(width: usize, t: f64) -> String {
-    let rest = mix(mix(palette::LINE, palette::SOFT, 0.35), palette::MUTED, 0.3);
-    let row: String = (0..width)
-        .map(|i| match crate::ui::twinkle_among(i, width, t * 2.0, 5) {
-            tw if tw >= 0.08 => paint(
-                tinsel::style::sample(&[palette::BERRY, palette::ROSE, palette::SHINE], tw),
-                ["⋆", "✧", "✦"][((tw * 3.0) as usize).min(2)],
-            ),
-            _ => paint(rest, "·"),
+const LOGO: [&str; 5] = [
+    "█████ █   █ ███ █   █",
+    "  █   █   █  █  ██ ██",
+    "  █   █   █  █  █ █ █",
+    "  █    █ █   █  █   █",
+    "  █     █   ███ █   █",
+];
+
+/// The logo's blocks as (row, column), in the order they turn pink: column by column from the
+/// left, top to bottom in each.
+fn blocks() -> Vec<(usize, usize)> {
+    let rows: Vec<Vec<char>> = LOGO.iter().map(|l| l.chars().collect()).collect();
+    (0..rows[0].len())
+        .flat_map(|x| (0..rows.len()).map(move |y| (y, x)))
+        .filter(|&(y, x)| rows[y][x] == '█')
+        .collect()
+}
+
+/// The logo's rows with the first `lit` blocks pink and the rest grey, the newest brightened
+/// by `flash`, from 0 to 1. Blocks are two cells wide, or one on a narrow terminal.
+fn logo(lit: usize, flash: f32) -> Vec<String> {
+    let rows: Vec<Vec<char>> = LOGO.iter().map(|l| l.chars().collect()).collect();
+    let mut order = vec![vec![None; rows[0].len()]; rows.len()];
+    for (i, &(y, x)) in blocks().iter().enumerate() {
+        order[y][x] = Some(i);
+    }
+    let wide = tinsel::terminal_width() >= 48;
+    let (block, gap) = if wide { ("██", "  ") } else { ("█", " ") };
+    let grey = mix(palette::TRACK, palette::MUTED, 0.35);
+    order
+        .iter()
+        .map(|row| {
+            let blocks: String = row
+                .iter()
+                .map(|at| match *at {
+                    None => gap.to_string(),
+                    Some(i) if i + 1 == lit => paint(mix(palette::ROSE, palette::SHINE, 0.7 * flash), block),
+                    Some(i) if i < lit => paint(palette::ROSE, block),
+                    Some(_) => paint(grey, block),
+                })
+                .collect();
+            format!("  {blocks}")
         })
-        .collect();
-    format!("  {row}")
+        .collect()
 }
 
 /// What's out, after a mark.
@@ -245,61 +275,42 @@ fn news(mark: &str, latest: &str, current: &str) -> String {
     )
 }
 
-fn sky_width() -> usize {
-    tinsel::terminal_width().saturating_sub(4).clamp(20, 60)
-}
-
-/// The news, with the skyline still, for when nothing's asked.
+/// The news, for when nothing's asked.
 fn announce(latest: &str, current: &str) {
     println!();
-    println!("{}", skyline(sky_width(), 4.0));
     println!("{}", news(&paint(palette::ROSE, "✦"), latest, current));
     println!();
 }
 
-/// Asks whether to update, with the skyline twinkling above the question the whole time it
-/// waits. One key answers: y or Enter yes, n no, and
-/// Esc or Ctrl-C not now (None), as does there being no terminal to ask on.
+/// Asks whether to update, under the grey logo. y or Enter is yes, n is no, and Esc, Ctrl-C or
+/// no terminal is None.
 fn ask(latest: &str, current: &str) -> Option<bool> {
     let terminal = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
     let Some(keys) = terminal.then(Keys::raw).flatten() else {
         announce(latest, current);
         return tinsel::prompt::confirm("Update now?", true).ok();
     };
-    let answer = std::sync::Arc::new(std::sync::Mutex::new(None::<&'static str>));
-    let (width, began, shown) = (sky_width(), Instant::now(), answer.clone());
     let (latest, current) = (latest.to_string(), current.to_string());
     println!();
     let region = Region::new(move || {
-        // a few seconds in, so some stars are already out
-        let t = began.elapsed().as_secs_f64() + 3.0;
-        let reply = match *shown.lock().unwrap() {
-            Some(said) => paint(palette::SOFT, said),
-            None => paint(palette::MUTED, "Y/n"),
-        };
         let mut frame = Block::new();
-        frame.push(skyline(width, t));
-        frame.push(news(&paint(palette::ROSE, "✦"), &latest, &current));
+        for row in logo(0, 0.0) {
+            frame.push(row);
+        }
         frame.push(String::new());
+        frame.push(news(&paint(palette::ROSE, "✦"), &latest, &current));
         frame.push(format!(
-            "  {}  {}  {reply}",
+            "  {} {}  {}",
             paint(palette::ROSE, "?"),
-            bold("Update now?")
+            bold("Update now?"),
+            paint(palette::MUTED, "Y/n")
         ));
         frame
-    })
-    .keep();
+    });
     let choice = keys.answer();
     drop(keys);
-    *answer.lock().unwrap() = Some(match choice {
-        Some(true) => "yes",
-        Some(false) => "no",
-        None => "not now",
-    });
-    // a beat for the answer to be drawn before the last frame stays
-    std::thread::sleep(Duration::from_millis(120));
+    // cleared, so the update draws the logo in the same place
     region.finish();
-    println!();
     choice
 }
 
@@ -710,17 +721,20 @@ mod tests {
     }
 
     #[test]
-    fn the_skyline_is_dots_with_a_few_stars_coming_and_going() {
-        let plain = |t| tinsel::with_color_mode(tinsel::ColorMode::None, || skyline(40, t));
-        assert_eq!(
-            plain(0.0),
-            format!("  {}", "·".repeat(40)),
-            "nothing out before it starts"
-        );
-        let rows: Vec<String> = (1..40).map(|t| plain(t as f64 * 0.5)).collect();
-        assert!(rows.iter().all(|row| row.chars().count() == 42), "{rows:?}");
-        assert!(rows.iter().any(|row| row.contains('✦')), "stars come out: {rows:?}");
-        assert!(rows.iter().any(|row| row != &rows[0]), "and move: {rows:?}");
+    fn the_logo_turns_pink_a_column_at_a_time_from_the_left() {
+        let order = blocks();
+        assert_eq!(order.len(), LOGO.iter().map(|l| l.matches('█').count()).sum::<usize>());
+        assert_eq!(order[..2], [(0, 0), (0, 1)], "the T's bar first");
+        assert!(order.windows(2).all(|w| w[0].1 <= w[1].1), "never back to the left");
+        tinsel::with_color_mode(tinsel::ColorMode::None, || {
+            let rows = logo(0, 0.0);
+            assert_eq!(rows.len(), LOGO.len());
+            assert!(rows.iter().all(|r| r.starts_with("  ")));
+        });
+        tinsel::with_color_mode(tinsel::ColorMode::TrueColor, || {
+            assert_ne!(logo(3, 0.0), logo(0, 0.0), "lit blocks are drawn otherwise");
+            assert_eq!(logo(0, 0.0), logo(0, 1.0), "with none lit, nothing flashes");
+        });
     }
 
     #[test]

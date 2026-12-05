@@ -378,28 +378,6 @@ fn accent(e: &Editor) -> Rgb {
     mix(base, palette::BLUSH, 0.3)
 }
 
-// a few dots at a time fade in and out, each lasting 3-6s, a star for every `per` dots
-pub(crate) fn twinkle_among(i: usize, n: usize, t: f64, per: usize) -> f32 {
-    if t <= 0.0 || n == 0 {
-        return 0.0;
-    }
-    let noise = |a: u32, b: u32| {
-        (a.wrapping_mul(2_654_435_761) ^ b.wrapping_mul(40_503)).wrapping_mul(2_246_822_519) as f32 / u32::MAX as f32
-    };
-    let stars = (n / per.max(1)).max(1) as u32;
-    let mut lit: f32 = 0.0;
-    for s in 0..stars {
-        let life = 3.0 + 3.0 * noise(s, 1) as f64;
-        let age = t / life + noise(s, 2) as f64;
-        let (round, p) = (age.floor() as u64 as u32, age.fract() as f32);
-        let place = (noise(s.wrapping_mul(7919) ^ round.wrapping_mul(104_729), 3) * n as f32) as usize;
-        if place.min(n - 1) == i {
-            lit = lit.max((p * std::f32::consts::PI).sin().powi(3));
-        }
-    }
-    lit
-}
-
 fn icon(name: &str, dir: bool) -> (&'static str, Rgb) {
     if dir {
         return ("▸", BLUE);
