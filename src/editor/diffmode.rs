@@ -82,12 +82,18 @@ impl Editor {
         } else {
             lines
         };
+        self.compare_beside(format!("{name} @ {base}"), &lines);
+    }
+
+    /// `lines`, an older version of the file, read only in a window beside it named `label`,
+    /// and the two compared, as :Gdiff and :Glog show them.
+    pub(crate) fn compare_beside(&mut self, label: String, lines: &[String]) {
         let file = self.focus;
         if !self.split_window(true, false) {
             return;
         }
         let old = self.focus;
-        self.open_scratch(format!("{name} @ {base}"), &lines);
+        self.open_scratch(label, lines);
         self.diff_wins = vec![old, file];
         self.focus_window(file);
     }
