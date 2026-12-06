@@ -1,0 +1,29 @@
+# clippy and the tests on Linux, Windows and macOS. fmt and the MSRV are checked on Tangled
+# (.tangled/workflows), which is where main lives; this runs on the GitHub mirror for the
+# Windows and macOS machines Tangled doesn't have
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - run: cargo clippy --all-targets
+      - run: cargo test --all-targets --no-fail-fast
