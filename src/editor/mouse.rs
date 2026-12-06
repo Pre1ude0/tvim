@@ -73,13 +73,26 @@ impl Editor {
         }
     }
 
-    /// Scrolls window `id` without moving focus.
+    /// Scrolls window `id` without moving focus or leaving the mode.
     pub fn scroll_window_by_mouse(&mut self, id: usize, by: isize) {
-        let (was, sidebar) = (self.focus, self.explorer_focused);
-        self.focus_window(id);
-        self.scroll_by_mouse(by);
-        self.focus_window(was);
-        self.explorer_focused = sidebar;
+        if id == self.focus {
+            return self.scroll_by_mouse(by);
+        }
+        let rects = self.window_rects(self.region());
+        let Some(&(_, rect)) = rects.iter().find(|(i, _)| *i == id) else {
+            return;
+        };
+        let rows = rect.height.saturating_sub(usize::from(rects.len() > 1)).max(1);
+        let Some(buffer) = self.wins.iter().find(|w| w.id == id).map(|w| w.buffer) else {
+            return;
+        };
+        let last = self.text_of(buffer).buf.last_row();
+        if let Some(w) = self.wins.iter_mut().find(|w| w.id == id) {
+            let most = (last + 1).saturating_sub(rows);
+            w.top = w.top.saturating_add_signed(by).min(most);
+            // the cursor stays in view, so the window keeps the place when it has the keys
+            w.cursor.row = w.cursor.row.clamp(w.top, w.top + rows - 1).min(last);
+        }
     }
 
     /// Grows window `id` by `by` cells and shrinks the one right of or below it.

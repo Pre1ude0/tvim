@@ -269,6 +269,30 @@ fn the_wheel_scrolls_the_window_under_it_while_the_sidebar_has_the_keys() {
 }
 
 #[test]
+fn the_wheel_over_another_window_scrolls_it_and_typing_carries_on() {
+    let lines: Vec<String> = (1..=100).map(|n| format!("L{n:03}")).collect();
+    let mut e = ed(&lines.join("\n"));
+    e.keys(&parse(":vs<CR>ihi "));
+    let mut t = Tvim::new(e);
+    let screen = shown(&t);
+    let (_, y) = find(&screen, "L002");
+    let right = screen[y].rfind("L002").map(|i| screen[y][..i].chars().count()).unwrap();
+    for _ in 0..5 {
+        mouse(&mut t, MouseKind::ScrollDown, (right, y));
+    }
+    let after = shown(&t);
+    assert_eq!(
+        after[y].matches("L002").count(),
+        1,
+        "the right window scrolled:\n{}",
+        after.join("\n")
+    );
+    assert_eq!(t.editor.mode(), Mode::Insert);
+    t.editor.keys(&parse("there<Esc>"));
+    assert!(t.editor.text().starts_with("hi thereL001\n"), "{}", t.editor.text());
+}
+
+#[test]
 fn a_click_into_another_window_in_insert_mode_finishes_the_insert() {
     let mut e = ed("left");
     e.keys(&parse(":vs<CR>"));

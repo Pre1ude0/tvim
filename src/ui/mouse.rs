@@ -139,12 +139,7 @@ pub(super) fn handle(e: &mut Editor, m: &Mouse, held: Option<Drag>) -> Option<Dr
             if hits.sidebar.is_some_and(|(list, _)| list.contains(x, y)) {
                 e.scroll_sidebar(by);
             } else if let Some(&(id, _)) = hits.windows.iter().find(|(_, r)| r.contains(x, y)) {
-                if e.explorer_focused() {
-                    e.scroll_window_by_mouse(id, by);
-                } else {
-                    e.focus_by_mouse(id);
-                    e.scroll_by_mouse(by);
-                }
+                e.scroll_window_by_mouse(id, by);
             }
             None
         }
