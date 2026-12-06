@@ -31,11 +31,17 @@ impl Editor {
     }
 
     pub(super) fn shot_tick(&mut self) {
-        let Some(done) = self.shot.as_mut().and_then(|(job, _)| job.poll()) else {
+        let Some((job, _)) = self.shot.as_mut() else {
             return;
         };
+        // finished with nothing to hand over means the drawing panicked
+        let finished = job.is_finished();
+        let done = job.poll();
+        if done.is_none() && !finished {
+            return;
+        }
         if let Some((_, said)) = self.shot.take() {
-            self.shot_done(Some(done), said);
+            self.shot_done(done, said);
         }
     }
 

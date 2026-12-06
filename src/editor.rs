@@ -1234,6 +1234,19 @@ mod tests {
     }
 
     #[test]
+    fn a_shot_that_panics_says_so_instead_of_drawing_forever() {
+        let mut e = Editor::with_text("one");
+        let job = tinsel::app::Job::spawn(|| -> Result<(), String> { panic!("broke on purpose") });
+        while !job.is_finished() {
+            std::thread::yield_now();
+        }
+        e.shot = Some((job, "copied".into()));
+        e.shot_tick();
+        assert!(e.shot.is_none());
+        assert!(e.message().is_some_and(|m| m.error), "{:?}", e.message());
+    }
+
+    #[test]
     fn brackets_and_d_go_from_problem_to_problem() {
         let found = vec![
             problem((1, 4), (1, 5), Severity::Warning, "a"),
