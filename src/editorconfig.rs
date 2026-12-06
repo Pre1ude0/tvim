@@ -86,8 +86,9 @@ fn is_root(text: &str) -> bool {
         if line.starts_with('[') {
             return false;
         }
-        if let Some((k, v)) = line.split_once('=')
-            && k.trim().eq_ignore_ascii_case("root")
+        if let Some((_, v)) = line
+            .split_once('=')
+            .filter(|(k, _)| k.trim().eq_ignore_ascii_case("root"))
         {
             return v.trim().eq_ignore_ascii_case("true");
         }
@@ -104,7 +105,7 @@ pub fn apply(out: &mut Settings, text: &str, rel: &str) {
         }
         if let Some(section) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
             on = section_matches(section, rel);
-        } else if on && let Some((k, v)) = line.split_once('=') {
+        } else if let Some((k, v)) = line.split_once('=').filter(|_| on) {
             out.set(&k.trim().to_lowercase(), &v.trim().to_lowercase());
         }
     }

@@ -134,12 +134,11 @@ fn stems(word: &str) -> Vec<String> {
             push(&format!("{base}{back}"));
             // running is run with its last letter doubled
             let mut last = base.char_indices().rev();
-            if let (Some((at, x)), Some((_, y))) = (last.next(), last.next())
-                && x == y
-                && base.chars().count() >= 3
-                && back.is_empty()
-            {
-                push(&base[..at]);
+            match (last.next(), last.next()) {
+                (Some((at, x)), Some((_, y))) if x == y && base.chars().count() >= 3 && back.is_empty() => {
+                    push(&base[..at]);
+                }
+                _ => {}
             }
         }
     }

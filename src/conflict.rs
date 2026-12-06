@@ -78,9 +78,7 @@ pub fn find(lines: &[String]) -> Vec<Conflict> {
             base = Some(row);
         } else if start.is_some() && split.is_none() && line == "=======" {
             split = Some(row);
-        } else if let (Some(s), Some(m)) = (start, split)
-            && marker(line, '>')
-        {
+        } else if let (Some(s), Some(m), true) = (start, split, marker(line, '>')) {
             out.push(Conflict {
                 start: s,
                 base,

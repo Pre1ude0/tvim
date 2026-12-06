@@ -28,9 +28,7 @@ impl Editor {
         let (a, b) = (self.text_of(a), self.text_of(b));
         let key = (a.id, a.version, b.id, b.version);
         let mut cache = self.diff_cache.borrow_mut();
-        if let Some((k, hunks)) = &*cache
-            && *k == key
-        {
+        if let Some((_, hunks)) = cache.as_ref().filter(|(k, _)| *k == key) {
             return Some(hunks.clone());
         }
         let hunks: Rc<[Hunk]> = diff::hunks(a.buf.lines(), b.buf.lines()).into();

@@ -23,9 +23,7 @@ pub fn topics(docs: &str) -> Vec<Topic> {
         let (name, rest) = if let Some(h) = line.strip_prefix('#') {
             let rest = lines.peek().map_or("", |&(_, l)| l);
             (h.trim_start_matches('#').trim().to_string(), rest)
-        } else if let Some(bold) = line.strip_prefix("**")
-            && let Some((name, rest)) = bold.split_once("**")
-        {
+        } else if let Some((name, rest)) = line.strip_prefix("**").and_then(|b| b.split_once("**")) {
             (name.trim_end_matches('.').to_string(), rest)
         } else {
             continue;
