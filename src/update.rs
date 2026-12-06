@@ -461,6 +461,8 @@ fn update_from(releases: &str, dir: &Path, version: &str) -> Option<PathBuf> {
 /// made fresh, never one found there already: in a temp folder others share, one made first
 /// by someone else could have its tvim swapped for theirs before it's installed.
 fn private_dir(parent: &Path, prefix: &str) -> std::io::Result<PathBuf> {
+    // only unix sets a mode on it, so elsewhere the `mut` goes unused
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = std::fs::DirBuilder::new();
     #[cfg(unix)]
     {
