@@ -138,6 +138,17 @@ if [[ "$want" != "$next" ]]; then
     release-plz set-version "tvim@$want"
     next="$(version)"
 fi
+# release-plz counts a published pre-release as the last release, so a release after one only
+# lists what came since; fold the pre-releases' sections into it, so the changelog has one
+# entry for the release as if there'd been none
+if [[ -z "$pre" ]] && grep -qF "## [$next-" CHANGELOG.md; then
+    if ! scripts/fold-changelog.awk -v version="$next" CHANGELOG.md >CHANGELOG.md.new; then
+        rm -f CHANGELOG.md.new
+        git checkout -- .
+        exit 1
+    fi
+    mv CHANGELOG.md.new CHANGELOG.md
+fi
 if git rev-parse --quiet --verify "refs/tags/v$next" >/dev/null; then
     git checkout -- .
     echo "v$next is already tagged" >&2
