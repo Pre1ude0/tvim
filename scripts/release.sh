@@ -6,7 +6,12 @@
 # release; chore, test, docs and the rest ride along with the next one.
 #
 #   scripts/release.sh
-#   scripts/release.sh --dry-run    only build and package the binaries, into target/dist
+#   scripts/release.sh --pre 1.6.0-rc.1   a pre-release: marked so on GitHub, so install.sh and
+#                                         the update check pass it by, and not in Homebrew
+#   scripts/release.sh --dry-run          only build and package the binaries, into target/dist
+#
+# A release after a pre-release takes the pre-release's version without its tag, as 1.6.0 after
+# 1.6.0-rc.1, whatever release-plz would have bumped to.
 #
 # Run it on an up-to-date main once CI has passed on Tangled. It needs macOS (for the Apple
 # targets), release-plz, zig and cargo-zigbuild (`brew install release-plz zig
@@ -18,15 +23,27 @@ set -euo pipefail
 release_commits='^(feat|fix|perf)(\(.*\))?!?:|^[a-z]+(\(.*\))?!:'
 targets=(aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-musl aarch64-unknown-linux-musl)
 
+usage() {
+    echo "usage: scripts/release.sh [--pre <version> | --dry-run]" >&2
+    exit 2
+}
+
 dry_run=false
+pre=""
 case "${1:-}" in
     "") ;;
     --dry-run) dry_run=true ;;
-    *)
-        echo "usage: scripts/release.sh [--dry-run]" >&2
-        exit 2
+    --pre)
+        pre="${2:-}"
+        [[ -n "$pre" ]] || usage
+        if ! [[ "$pre" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*$ ]]; then
+            echo "a pre-release's version looks like 1.6.0-rc.1, not $pre" >&2
+            exit 2
+        fi
         ;;
+    *) usage ;;
 esac
+[[ $# -le 1 || -n "$pre" && $# -eq 2 ]] || usage
 
 version() {
     awk -F'"' '/^version = /{ print $2; exit }' Cargo.toml
@@ -109,9 +126,26 @@ if [[ "$next" == "$current" ]]; then
     echo "release-plz found nothing to release since $last"
     exit 0
 fi
+# release-plz bumps a pre-release to the next one, as 1.6.0-rc.2 after 1.6.0-rc.1; set-version
+# then renames the changelog section update just wrote
+if [[ -n "$pre" ]]; then
+    want="$pre"
+else
+    want="${current%%-*}"
+    [[ "$want" != "$current" ]] || want="$next"
+fi
+if [[ "$want" != "$next" ]]; then
+    release-plz set-version "tvim@$want"
+    next="$(version)"
+fi
+if git rev-parse --quiet --verify "refs/tags/v$next" >/dev/null; then
+    git checkout -- .
+    echo "v$next is already tagged" >&2
+    exit 1
+fi
 
 git --no-pager diff CHANGELOG.md
-read -rp "Release v$next? [y/N] " answer
+read -rp "Release v$next${pre:+ as a pre-release}? [y/N] " answer
 if [[ "$answer" != [yY] ]]; then
     git checkout -- .
     echo "left as it was"
@@ -136,9 +170,17 @@ git tag -a "v$next" --cleanup=verbatim -m "v$next" -m "$notes"
 cargo publish
 git push --atomic origin HEAD:refs/heads/main "refs/tags/v$next"
 
-# the GitHub mirror's releases page, which install.sh and the formula download from
-gh release create "v$next" --repo borhara/tvim --title "v$next" --notes "$notes" \
+# the GitHub mirror's releases page, which install.sh and the formula download from; a
+# pre-release is never its latest, which is what they and the update check follow
+flags=()
+[[ -z "$pre" ]] || flags=(--prerelease --latest=false)
+gh release create "v$next" --repo borhara/tvim --title "v$next" --notes "$notes" ${flags[@]+"${flags[@]}"} \
     "$dist"/tvim-*.tar.gz install.sh
+
+if [[ -n "$pre" ]]; then
+    echo "released v$next as a pre-release; Homebrew stays on the last release"
+    exit 0
+fi
 
 sha() {
     shasum -a 256 "$dist/tvim-$1.tar.gz" | cut -d' ' -f1
