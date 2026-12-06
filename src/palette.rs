@@ -25,7 +25,20 @@ const LEADER: &[(&str, &str)] = &[
 ];
 
 // commands that want more after them, so choosing one leaves the : line open for it
-const TAKES_MORE: &[&str] = &["edit", "buffer", "set", "substitute", "read", "rename"];
+const TAKES_MORE: &[&str] = &[
+    "edit",
+    "buffer",
+    "set",
+    "substitute",
+    "read",
+    "normal",
+    "global",
+    "vglobal",
+    "move",
+    "copy",
+    "unmap",
+    "rename",
+];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Item {
@@ -73,5 +86,7 @@ mod tests {
         assert_eq!((write.hint.as_str(), write.keys.as_str()), (":w", ":write<CR>"));
         let edit = items.iter().find(|i| i.label.starts_with(":edit ")).unwrap();
         assert_eq!(edit.keys, ":edit ", "waits for a file name");
+        let global = items.iter().find(|i| i.label.starts_with(":global ")).unwrap();
+        assert_eq!(global.keys, ":global ", "waits for a pattern and a command");
     }
 }
