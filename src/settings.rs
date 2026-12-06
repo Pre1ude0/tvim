@@ -141,16 +141,24 @@ pub fn update_config(config: &str, words: &[String]) -> String {
             out.push('\n');
             continue;
         }
-        let kept: Vec<&str> = rest
+        // a | or a comment ends the options, and what follows is kept as it is
+        let (options, after) = rest.split_at(rest.find(['|', '"']).unwrap_or(rest.len()));
+        let kept: Vec<&str> = options
             .split_whitespace()
             .filter(|w| !named(w).is_some_and(|n| changed.contains(&n)))
             .collect();
-        if kept.len() == rest.split_whitespace().count() {
+        let indent = &line[..line.len() - line.trim_start().len()];
+        if kept.len() == options.split_whitespace().count() {
             out.push_str(line);
             out.push('\n');
         } else if !kept.is_empty() {
-            let indent = &line[..line.len() - line.trim_start().len()];
-            out.push_str(&format!("{indent}{cmd} {}\n", kept.join(" ")));
+            out.push_str(format!("{indent}{cmd} {} {after}", kept.join(" ")).trim_end());
+            out.push('\n');
+        } else {
+            let after = after.strip_prefix('|').unwrap_or(after).trim();
+            if !after.is_empty() {
+                out.push_str(&format!("{indent}{after}\n"));
+            }
         }
     }
     if !words.is_empty() {
@@ -302,6 +310,11 @@ mod tests {
             "\" mine\nset rnu\nnnoremap Q dd\n  set nowrap\nset nonumber tabstop=4\n"
         );
         assert_eq!(update_config("", &["wrap".into()]), "set wrap\n");
+        assert_eq!(
+            update_config("set nu rnu \" numbers\nset nu | set ts=8\n", &["nonumber".into()]),
+            "set rnu \" numbers\nset ts=8\nset nonumber\n",
+            "a comment or what's after a | stays"
+        );
         assert_eq!(
             update_config("set nu\n", &[]),
             "set nu\n",
