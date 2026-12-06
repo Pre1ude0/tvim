@@ -1,7 +1,7 @@
 //! :shot, a picture of the code on the clipboard: the lines as tvim colours them, with their
 //! numbers and the file's name, on a card with rounded corners. The coloured runs of text are
 //! drawn by the system's own text engine: the Mac's through JavaScript for Automation, and
-//! Windows' through PowerShell and System.Drawing. Anywhere else there's none to borrow yet.
+//! Windows' through PowerShell and System.Drawing. Elsewhere tvim draws them itself.
 
 use std::path::Path;
 
@@ -9,6 +9,8 @@ use tinsel::{ColorMode, Rgb, palette};
 
 use super::{colors, file_name, styled_line};
 use crate::editor::Editor;
+
+mod linux;
 
 // between the runs on a line, and between a run's colour, look and text
 const RUN: char = '\x1e';
@@ -61,12 +63,10 @@ pub(crate) fn copy(page: &str) -> Result<(), String> {
         return Ok(());
     }
     #[allow(unreachable_code)]
-    let Some(engine) = ENGINE else {
-        return Err(
-            ":shot draws with the system's own text engine, so it only works on a Mac or Windows for now".into(),
-        );
-    };
-    run(&engine, page)
+    match ENGINE {
+        Some(engine) => run(&engine, page),
+        None => linux::copy(page, colors().app),
+    }
 }
 
 fn run(engine: &Engine, page: &str) -> Result<(), String> {
