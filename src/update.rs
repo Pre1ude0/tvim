@@ -380,7 +380,6 @@ fn building<T>(version: &str, work: impl FnOnce(&AtomicU32) -> Result<T, String>
     // blocks shown, when the last one turned, and the pacing clock, which runs while the
     // update is ahead so a late frame catches up
     let (mut shown, mut lit_at, mut paced) = (0, Instant::now(), Instant::now());
-    println!();
     let region = Region::new(move || {
         let p = told.load(Ordering::Relaxed).min(1000);
         let target = total * p as usize / 1000;
