@@ -77,6 +77,29 @@ fn a_files_history_follows_it_through_a_rename() {
 }
 
 #[test]
+fn a_file_whose_name_git_would_quote_shows_what_changed() {
+    let dir = temp("glog-quoted");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    git(&dir, &["init", "-q", "-b", "main"], None);
+    git(&dir, &["config", "user.name", "Ada"], None);
+    git(&dir, &["config", "user.email", "ada@example.com"], None);
+    for text in ["one\n", "one\ntwo\n"] {
+        std::fs::write(dir.join("café.txt"), text).unwrap();
+        git(&dir, &["add", "-A"], None);
+        git(&dir, &["commit", "-q", "-m", "change"], Some(1));
+    }
+    let root = tvim::paths::canonical(&dir).unwrap();
+    let mut e = Editor::open(&root.join("café.txt")).unwrap();
+    e.ex("Glog");
+    e.wait_for_glog();
+    let g = e.glog().unwrap();
+    assert_eq!(g.commits()[0].path.as_deref(), Some("café.txt"));
+    let (lines, _) = g.peek().expect("what the last change changed");
+    assert!(lines.iter().any(|l| l == "+two"), "{lines:?}");
+}
+
+#[test]
 fn a_commit_from_before_a_rename_shows_what_it_changed() {
     let root = repo("glog-peek-rename");
     let mut e = Editor::open(&root.join("b.txt")).unwrap();

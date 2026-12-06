@@ -221,7 +221,7 @@ impl Glog {
 
     /// The file as it was in commit `id`, at `path` in the repo.
     pub fn file_at(&self, id: &str, path: &str) -> Result<Vec<String>, String> {
-        match git(&self.root, &["show", &format!("{id}:{path}")]) {
+        match plain_git(&self.root, &["show", &format!("{id}:{path}")]) {
             Some((0, out)) => Ok(String::from_utf8_lossy(&out).lines().map(str::to_string).collect()),
             _ => Err(format!("git couldn't show {path} as of {id}")),
         }
@@ -236,8 +236,21 @@ fn read(root: &Path, path: Option<&str>) -> Vec<Commit> {
     if let Some(p) = path {
         args.extend(["--follow", "--name-only", "--", p]);
     }
-    let out = git(root, &args).map(|(_, o)| String::from_utf8_lossy(&o).into_owned());
+    let out = plain_git(root, &args).map(|(_, o)| String::from_utf8_lossy(&o).into_owned());
     parse(&out.unwrap_or_default())
+}
+
+// paths as they are, not quoted, and no colours, whatever the user's git config says
+fn plain_git(root: &Path, args: &[&str]) -> Option<(i32, Vec<u8>)> {
+    let plain = [
+        "-c",
+        "core.quotepath=false",
+        "-c",
+        "color.ui=never",
+        "-c",
+        "color.diff=never",
+    ];
+    git(root, &[&plain[..], args].concat())
 }
 
 /// git log's output, each commit after a record separator, its fields after unit
@@ -265,11 +278,11 @@ pub fn parse(out: &str) -> Vec<Commit> {
 // what commit `id` changed in `path`, following it back through renames, or all it changed
 fn show(root: &Path, id: &str, path: Option<&str>) -> Vec<String> {
     let out = match path {
-        Some(p) => git(
+        Some(p) => plain_git(
             root,
             &["log", "-1", "--follow", "-p", "--format=", "--no-ext-diff", id, "--", p],
         ),
-        None => git(root, &["show", "--stat", "--format=medium", "--no-ext-diff", id]),
+        None => plain_git(root, &["show", "--stat", "--format=medium", "--no-ext-diff", id]),
     };
     let text = out
         .map(|(_, o)| String::from_utf8_lossy(&o).into_owned())
