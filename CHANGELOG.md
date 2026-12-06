@@ -7,6 +7,174 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0-rc.1](https://github.com/borhara/tvim/compare/v1.5.1...v1.6.0-rc.1) - 2026-12-06
+
+### Added
+
+- :shot on Linux, drawn by tvim from the system's monospaced font
+- :shot on Windows, drawn through PowerShell
+- debug builds can update from TVIM_RELEASES
+- updating fills the logo in as curl's download goes
+- the update prompt shows the TVIM logo instead of the skyline
+- :shot copies a picture of the code to the clipboard
+- tvim --glog
+- a click on a day or commit in :Glog picks it, and the wheel moves through them
+- a year of days over :Glog, tinted by commits
+- :Glog shows the file's commits and what each changed, and Enter compares
+- glog.rs reads a file's history through renames
+- the focus timer is a row of stars that light up
+- tvim says when the focus timer is up, with a notification
+- :zen 25 starts a 25 minute focus timer
+- a click on an option flips it
+- leaving :options asks whether to save, keep or undo
+- :options shows every option on one screen
+- update_config rewrites only the set lines that changed
+- settings.rs knows each option's :set word and what changed
+- a click or drag on the minimap goes to that line
+- the minimap draws the file in braille down the right
+- set minimap
+- drag the sidebar's edge to resize it
+- a click in the sidebar opens what it lands on, and the wheel moves through it
+- a click on a tab switches to that file
+- drag the line between two windows to resize them
+- the wheel scrolls the window under it
+- a click puts the cursor where it lands, and a drag selects
+- the explorer takes a click on a row and moves by rows
+- a click in the palette chooses
+- Ctrl-Shift-p opens the palette where the terminal can send it
+- Space p opens the command palette
+- palette.rs lists the leader keys and : commands
+- a long menu scrolls and a click chooses
+- Tab is never Ctrl-i once the terminal tells them apart
+- keys::told_apart spots keys only kitty-protocol terminals send
+- modifiers on named keys reach mappings, and keys::plain drops them after
+- Ctrl-[ is Esc
+- paths::tilde writes the home folder as ~
+- Space u lists every state the text has been in, undone ones lost to a later change too, to go back to as a change of its own
+- help topics are suggested as :help is typed, with what each says
+- :help opens the docs in a window above, at the topic, key or command asked about
+- the README is kept in tvim as its docs, with each heading and bold-named paragraph a topic to find
+- writing a file takes off trailing spaces and keeps its last newline or not, as its .editorconfig says
+- a file indents as its .editorconfig says while it's shown, your own settings coming back in files without one
+- a file's .editorconfig settings are read from each one above it up to the root, with its globs matched as the spec has them
+- windows being compared scroll together, each showing the lines that match the other's
+- :Gdiff opens the file as of HEAD beside it, or as last saved outside git, and compares the two
+- :diffthis in two windows compares them, tinting what's gone, new and changed on each side, until :diffoff
+- a buffer can hold text that isn't a file, named for what it is, to read but not change or write
+- a merge conflict's sides are tinted, ours green and theirs amber, with its markers stronger
+- Space h o, t, b and n keep ours, theirs, both or neither of the conflict under the cursor
+- ]x and [x go to the next and previous merge conflict
+- merge conflicts are found in a file, with or without a base, and can be resolved to a side, both or neither
+- Space h s stages the change under the cursor as the buffer has it, saved or not
+- *(git)* a file's staged lines can be read, and new text staged for it as it is
+- Space h p shows the change under the cursor as it was and as it is, red and green by the cursor
+- ]h and [h go to the next and previous change, as ]c and [c do
+- zg takes the word under the cursor as spelled right, keeping it in spell.txt beside the config
+- z= offers words to put in place of the one under the cursor, chosen from a menu and undone as one change
+- ]s and [s go to the next and previous word spelled wrong, round past the ends
+- words spelled wrong are underlined in prose and in comments, unless spell is off
+- words are checked against the system's word list and your own, with endings taken off, and near ones suggested
+- Ctrl-n selects the word under the cursor and each next one, for c, i, a and d to edit them all at once
+- :s shows its change on the lines in view as it's typed, making it only when run, with the command line moved out of the way
+- an operator on a closed fold takes all of it, as dd, yy and >> do, counting it as one line
+- zc, zo, za, zM and zR close and open folds, which show as their first line and are stepped over by j and k
+- folds are found from indentation, taking a closing bracket or end at their own indent with them
+- Space x lists the problems in every open file, keeping them as the quickfix list for ]q and [q
+- :cdo runs a command at each place in the quickfix list, and :cfdo once in each of its files
+- the quickfix commands are suggested as :copen, :cnext and :cprevious are typed
+- :copen lists the quickfix list again, and the place chosen there is where ]q goes on from
+- Ctrl-q in a search or list keeps its places as the quickfix list, gone through with ]q, [q, :cn, :cp, :cc, :cfirst and :clast
+- Space s lists what's defined in the file, and Space S or :Symbols what matches a name across the project
+- *(lsp)* language servers can be asked what's defined in a file, or across the project by name
+- typing a call shows what it takes above the cursor, the parameter being typed standing out
+- *(lsp)* language servers can be asked what's being called at the cursor, and which parameter it's in
+- Space c a lists what the language server can do with the code at the cursor, or that selected, and does the one chosen
+- a short menu to choose one thing from, by moving to it or by its number
+- edits a language server asks for are made, opening the files they're in
+- *(lsp)* language servers can run their own commands, and the edits they ask for are passed on to be made
+- *(lsp)* language servers can be asked what they can do with some code, given the problems there as they sent them
+- Space c f formats the file, under a Space c group for the code
+- with formatonsave, the language server tidies a file before it's written, waited on for two seconds at most
+- = formats the lines it covers with the language server, as == does one line and gg=G the file
+- :Format tidies the file, or the lines given, with its language server, as one change
+- *(lsp)* language servers can be asked to format a file, or only some of its lines
+- a completion that needs an import brings it in, undone along with it
+- a language server's completions show as you type, going in only once chosen, unless autocomplete is off
+- the completion menu says what each of a server's choices is, and the chosen one's detail
+- Ctrl-n offers the language server's completions, matched against the word typed, and words when it has none
+- *(lsp)* language servers can be asked what to type at the cursor, their answers in their own order
+
+### Fixed
+
+- a pre-release is offered the release it led up to
+- build on rust 1.85 again, without let chains
+- clippy on windows, where the update folder's builder sets no mode
+- after y, the update logo draws in the same place
+- the wheel over another window scrolls it without taking the keys
+- saving from :options keeps a | or a comment on a set line
+- :Glog reads files whose names git would quote, and shows no colours of its own
+- Space p leaves the : line open for commands that need more, like :global
+- a :shot whose drawing panics says so, instead of drawing forever
+- :help with a key the docs don't name goes to coming from vim, as it does what vim does
+- each state in the undo history says what changed from the text it was made to, a file's kept history is listed before any change, and undo shares its copies of the text with it
+- :help finds a key in code before a word inside a topic's name, and a single letter only as a key
+- :cdo follows the lines each run puts in or takes out, so later places in the file are still the ones listed
+- a :set of the indenting in a file with an .editorconfig carries to files without one, rather than being lost on switching
+- a language server asking for edits is told whether they were made once tvim has tried them, and asking for none is no error
+- [q and :cprevious with a count past the first place stop at the first, as ]q does at the last
+- spelling suggestions and endings work by character, so a word with accents or other scripts can't crash z=
+- typing at several cursors edits a place right of the cursor on its line where it now is, not where it was before the key
+- the hints after ] and [ list ]q and [q too
+- the test of places given lists them as spots, as the picker now takes them
+
+### Other
+
+- a release after pre-releases folds their changelog sections into its own
+- release.sh --pre cuts a pre-release, left out of latest and Homebrew
+- test on linux, windows and macos on the github mirror
+- :shot on Windows and Linux in the README
+- tinsel 1.4 from crates.io, now that it's out
+- the update logo in the README
+- :shot in the README
+- :Glog in the README
+- compare_beside, shared with :Gdiff
+- the focus timer in the README
+- :options in the README
+- minimap in the README
+- the mouse in the README
+- Space p in the README
+- menus are tinsel's Menu, chosen with select()
+- kitty-only keys like <S-CR> can be mapped
+- gitlens and the screen ask overlay_open
+- overlay_open says whether an overlay has the keys
+- recent files use paths::tilde
+- the sidebar's path uses paths::tilde
+- the bottom row's stars rest still rather than twinkle
+- tinsel from ../tinsel, for 1.4's menu, palette, jobs and mouse
+- inputs are focused with set_focused and frames animate with animate_fps, as tinsel 1.4 names them
+- every window's conflicts are found once per change, folds are shared rather than copied, and compared rows are followed back without building new hunks
+- undo history
+- :help
+- editorconfig
+- comparing files side by side
+- merge conflicts
+- going to, staging, resetting and previewing a change
+- the change under the cursor and what it replaced are found in one place
+- spelling
+- several cursors with Ctrl-n
+- :s shows its change as it's typed
+- folding
+- symbols, the problems list and the quickfix list
+- :copen lists the places again, and notes given with places are matched and kept
+- places are listed in the order given, each with what to say in place of its line if anything
+- places from a language server are listed under a title they're given
+- what a call takes, shown as it's typed
+- code actions on Space c a
+- *(lsp)* code actions are asked about a range given in full, so a selection can be
+- edits from a language server say what they're doing, rather than always renaming
+- formatting with :Format, =, Space c f and formatonsave
+- completion from language servers, and the autocomplete option
+
 ## [1.5.1](https://github.com/borhara/tvim/compare/v1.5.0...v1.5.1) - 2026-11-26
 
 ### Fixed
