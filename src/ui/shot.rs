@@ -1,6 +1,7 @@
 //! :shot, a picture of the code on the clipboard: the lines as tvim colours them, with their
 //! numbers and the file's name, on a card with rounded corners. The coloured runs of text are
-//! drawn by the Mac's own text engine through JavaScript for Automation.
+//! drawn by the system's own text engine: the Mac's through JavaScript for Automation, and
+//! Windows' through PowerShell and System.Drawing. Anywhere else there's none to borrow yet.
 
 use std::path::Path;
 
@@ -60,30 +61,70 @@ pub(crate) fn copy(page: &str) -> Result<(), String> {
         return Ok(());
     }
     #[allow(unreachable_code)]
-    if !cfg!(target_os = "macos") {
-        return Err(":shot draws with the Mac's own text engine, so it only works on a Mac for now".into());
-    }
+    let Some(engine) = ENGINE else {
+        return Err(
+            ":shot draws with the system's own text engine, so it only works on a Mac or Windows for now".into(),
+        );
+    };
+    run(&engine, page)
+}
+
+fn run(engine: &Engine, page: &str) -> Result<(), String> {
     let dir = std::env::temp_dir().join(format!("tvim-shot-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| format!("can't make a place for the picture: {e}"))?;
-    let (runs, script) = (dir.join("shot.txt"), dir.join("shot.js"));
-    let written = std::fs::write(&runs, page).and_then(|()| std::fs::write(&script, SCRIPT));
+    let (runs, script) = (dir.join("shot.txt"), dir.join(engine.file));
+    let written = std::fs::write(&runs, page).and_then(|()| std::fs::write(&script, engine.script));
     let result = written
         .map_err(|e| format!("can't write the picture's text: {e}"))
-        .and_then(|()| draw(&script, &runs));
+        .and_then(|()| draw(engine, &script, &runs));
     let _ = std::fs::remove_dir_all(&dir);
     result
 }
 
-fn draw(script: &Path, runs: &Path) -> Result<(), String> {
+/// A system's own text engine: the command that runs a script with it, and the script, which
+/// is given the runs' file, the card's colour as `r g b` and the text's colour in hex.
+#[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
+struct Engine {
+    command: &'static [&'static str],
+    script: &'static str,
+    file: &'static str,
+}
+
+#[cfg(target_os = "macos")]
+const ENGINE: Option<Engine> = Some(Engine {
+    command: &["osascript", "-l", "JavaScript"],
+    script: include_str!("shot/mac.js"),
+    file: "shot.js",
+});
+
+// Bypass, as Windows won't run a script file at all by default
+#[cfg(windows)]
+const ENGINE: Option<Engine> = Some(Engine {
+    command: &[
+        "powershell.exe",
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+    ],
+    script: include_str!("shot/windows.ps1"),
+    file: "shot.ps1",
+});
+
+#[cfg(not(any(target_os = "macos", windows)))]
+const ENGINE: Option<Engine> = None;
+
+fn draw(engine: &Engine, script: &Path, runs: &Path) -> Result<(), String> {
     let card = colors().app;
-    let out = std::process::Command::new("osascript")
-        .args(["-l", "JavaScript"])
+    let out = std::process::Command::new(engine.command[0])
+        .args(&engine.command[1..])
         .arg(script)
         .arg(runs)
         .arg(format!("{} {} {}", card.0, card.1, card.2))
         .arg(hex(palette::TEXT))
         .output()
-        .map_err(|e| format!("can't run osascript: {e}"))?;
+        .map_err(|e| format!("can't run {}: {e}", engine.command[0]))?;
     if out.status.success() {
         Ok(())
     } else {
@@ -91,83 +132,6 @@ fn draw(script: &Path, runs: &Path) -> Result<(), String> {
         Err(format!("couldn't draw the picture: {}", why.trim()))
     }
 }
-
-// reads the runs, sets them in the first monospaced font the Mac has, draws them on a rounded
-// card at twice the size for sharp screens, and puts the picture on the clipboard
-const SCRIPT: &str = r#"
-ObjC.import('Foundation');
-ObjC.import('AppKit');
-const SIZE = 14, PAD = 28, SCALE = 2;
-const COLORS = {};
-function color(hex) {
-  if (hex in COLORS) return COLORS[hex];
-  const n = parseInt(hex, 16);
-  return COLORS[hex] = $.NSColor.colorWithSRGBRedGreenBlueAlpha((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255, 1);
-}
-function plainFont() {
-  for (const name of ['JetBrainsMono-Regular', 'SFMono-Regular', 'Menlo-Regular']) {
-    const f = $.NSFont.fontWithNameSize(name, SIZE);
-    if (!f.isNil()) return f;
-  }
-  return $.NSFont.monospacedSystemFontOfSizeWeight(SIZE, 0);
-}
-function run(argv) {
-  const spec = $.NSString.stringWithContentsOfFileEncodingError(argv[0], $.NSUTF8StringEncoding, null).js;
-  const plain = plainFont();
-  const fonts = { '': plain };
-  const manager = $.NSFontManager.sharedFontManager;
-  const fontFor = look => {
-    const key = look.replace('u', '');
-    if (!(key in fonts)) {
-      let f = plain;
-      if (key.includes('b')) f = manager.convertFontToHaveTrait(f, $.NSBoldFontMask);
-      if (key.includes('i')) f = manager.convertFontToHaveTrait(f, $.NSItalicFontMask);
-      fonts[key] = f;
-    }
-    return fonts[key];
-  };
-  let all = '';
-  const runs = [];
-  spec.split('\n').forEach((line, i) => {
-    if (i > 0) all += '\n';
-    for (const r of line.split('\x1e')) {
-      if (!r) continue;
-      const [hex, look, text] = r.split('\x1f');
-      runs.push([all.length, text.length, hex, look]);
-      all += text;
-    }
-  });
-  const text = $.NSMutableAttributedString.new;
-  text.replaceCharactersInRangeWithString($.NSMakeRange(0, 0), $(all));
-  const whole = $.NSMakeRange(0, text.length);
-  const lines = $.NSMutableParagraphStyle.new;
-  lines.lineHeightMultiple = 1.3;
-  text.addAttributeValueRange($.NSFontAttributeName, plain, whole);
-  text.addAttributeValueRange($.NSForegroundColorAttributeName, color(argv[2]), whole);
-  text.addAttributeValueRange($.NSParagraphStyleAttributeName, lines, whole);
-  for (const [at, length, hex, look] of runs) {
-    const range = $.NSMakeRange(at, length);
-    text.addAttributeValueRange($.NSForegroundColorAttributeName, color(hex), range);
-    if (look) text.addAttributeValueRange($.NSFontAttributeName, fontFor(look), range);
-    if (look.includes('u')) text.addAttributeValueRange($.NSUnderlineStyleAttributeName, $(1), range);
-  }
-  const [r, g, b] = argv[1].split(' ').map(n => n / 255);
-  const w = Math.ceil(text.size.width) + PAD * 2, h = Math.ceil(text.size.height) + PAD * 2;
-  const rep = $.NSBitmapImageRep.alloc.initWithBitmapDataPlanesPixelsWidePixelsHighBitsPerSampleSamplesPerPixelHasAlphaIsPlanarColorSpaceNameBytesPerRowBitsPerPixel(
-    null, w * SCALE, h * SCALE, 8, 4, true, false, $.NSDeviceRGBColorSpace, 0, 0);
-  rep.size = $.NSMakeSize(w, h);
-  $.NSGraphicsContext.saveGraphicsState;
-  $.NSGraphicsContext.setCurrentContext($.NSGraphicsContext.graphicsContextWithBitmapImageRep(rep));
-  $.NSColor.colorWithSRGBRedGreenBlueAlpha(r, g, b, 1).setFill;
-  $.NSBezierPath.bezierPathWithRoundedRectXRadiusYRadius($.NSMakeRect(0, 0, w, h), 14, 14).fill;
-  text.drawAtPoint($.NSMakePoint(PAD, PAD));
-  $.NSGraphicsContext.restoreGraphicsState;
-  // as it is, not squeezed into a PNG: the clipboard makes a PNG of it for whatever asks
-  const board = $.NSPasteboard.generalPasteboard;
-  board.clearContents;
-  if (!board.setDataForType(rep.TIFFRepresentation, $.NSPasteboardTypeTIFF)) throw new Error('the clipboard said no');
-}
-"#;
 
 fn hex(c: Rgb) -> String {
     format!("{:02x}{:02x}{:02x}", c.0, c.1, c.2)
@@ -269,6 +233,12 @@ mod tests {
                 "{t}\x1fiu\x1fx\x1e{t}\x1fu\x1fy\x1e{t}\x1f\x1fz\x1e{t}\x1fb\x1fw\x1e{t}\x1f\x1fv\x1e0000ff\x1f\x1fq\x1e"
             )
         );
+    }
+
+    #[test]
+    fn the_windows_script_is_ascii() {
+        // Windows PowerShell reads a script without a byte-order mark in the old code page
+        assert!(include_str!("shot/windows.ps1").is_ascii());
     }
 
     #[test]
