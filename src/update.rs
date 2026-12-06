@@ -112,12 +112,74 @@ pub fn archive(arch: &str, os: &str) -> Option<String> {
     Some(format!("tvim-{arch}-{os}.tar.gz"))
 }
 
-/// Whether `latest` is a later version than `current`, both as in 1.4.0.
+/// Whether `latest` is a later version than `current`, both as in 1.4.0 or 1.5.0-rc.1, ordered
+/// as semver orders them: 1.5.0-rc.1 comes before 1.5.0-rc.2, and both before 1.5.0, so a
+/// pre-release is offered the release it led up to.
 pub fn is_newer(latest: &str, current: &str) -> bool {
-    let parts = |v: &str| v.split('.').map(|n| n.parse::<u64>().ok()).collect::<Option<Vec<_>>>();
-    match (parts(latest), parts(current)) {
+    match (Version::parse(latest), Version::parse(current)) {
         (Some(latest), Some(current)) => latest > current,
         _ => false,
+    }
+}
+
+/// A part of a pre-release's tag, as rc or 1 in rc.1. Numbers come before words, as in semver,
+/// which the order of the variants gives.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum Tag<'a> {
+    Number(u64),
+    Word(&'a str),
+}
+
+#[derive(PartialEq, Eq)]
+struct Version<'a> {
+    numbers: Vec<u64>,
+    /// Empty for a release.
+    pre: Vec<Tag<'a>>,
+}
+
+impl<'a> Version<'a> {
+    fn parse(text: &'a str) -> Option<Self> {
+        // build metadata, after a +, has no say in the order
+        let text = text.split_once('+').map_or(text, |(v, _)| v);
+        let (numbers, pre) = match text.split_once('-') {
+            Some((numbers, pre)) => (numbers, Some(pre)),
+            None => (text, None),
+        };
+        let numbers = numbers
+            .split('.')
+            .map(|n| n.parse::<u64>().ok())
+            .collect::<Option<Vec<_>>>()?;
+        let pre = match pre {
+            None => Vec::new(),
+            Some(pre) => pre
+                .split('.')
+                .map(|part| match part.parse::<u64>() {
+                    Ok(n) => Some(Tag::Number(n)),
+                    Err(_) if !part.is_empty() => Some(Tag::Word(part)),
+                    Err(_) => None,
+                })
+                .collect::<Option<Vec<_>>>()?,
+        };
+        Some(Version { numbers, pre })
+    }
+}
+
+impl PartialOrd for Version<'_> {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Version<'_> {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        // a release comes after its pre-releases; between two pre-releases, part by part
+        let pre = match (self.pre.is_empty(), other.pre.is_empty()) {
+            (true, true) => std::cmp::Ordering::Equal,
+            (true, false) => std::cmp::Ordering::Greater,
+            (false, true) => std::cmp::Ordering::Less,
+            (false, false) => self.pre.cmp(&other.pre),
+        };
+        self.numbers.cmp(&other.numbers).then(pre)
     }
 }
 
@@ -884,6 +946,24 @@ mod tests {
         assert!(!is_newer("1.3.0", "1.3.0"));
         assert!(!is_newer("1.2.9", "1.3.0"));
         assert!(!is_newer("nonsense", "1.3.0"));
+    }
+
+    #[test]
+    fn a_pre_release_comes_before_its_release() {
+        assert!(is_newer("1.6.0", "1.6.0-rc.1"));
+        assert!(is_newer("1.6.0-rc.2", "1.6.0-rc.1"));
+        assert!(is_newer("1.6.0-rc.10", "1.6.0-rc.9"));
+        assert!(is_newer("1.6.0-rc.1", "1.6.0-beta.2"));
+        assert!(is_newer("1.6.0-rc.1", "1.5.1"));
+        assert!(is_newer("1.6.0-rc.1.1", "1.6.0-rc.1"));
+        // numbers come before words
+        assert!(is_newer("1.6.0-rc", "1.6.0-1"));
+        assert!(!is_newer("1.6.0-rc.1", "1.6.0"));
+        assert!(!is_newer("1.5.1", "1.6.0-rc.1"));
+        assert!(!is_newer("1.6.0-rc.1", "1.6.0-rc.1"));
+        assert!(!is_newer("1.6.0+build", "1.6.0"));
+        assert!(!is_newer("1.6.0-", "1.5.0"));
+        assert!(!is_newer("1.6.0-rc..1", "1.5.0"));
     }
 
     #[test]
