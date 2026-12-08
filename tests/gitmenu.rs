@@ -643,3 +643,19 @@ fn enter_on_the_graph_shows_the_commit_diff() {
     assert!(screen.contains("second (t, "), "{screen}");
     assert!(!screen.contains("+added"), "{screen}");
 }
+
+#[test]
+fn the_explorer_does_not_move_where_files_are_searched() {
+    let dir = temp("menu-search-root");
+    std::fs::create_dir_all(&dir).unwrap();
+    let cwd = tvim::paths::canonical(&std::env::current_dir().unwrap()).unwrap();
+    let mut e = Editor::new();
+    e.explore(&dir);
+
+    e.find_files(None);
+    assert_eq!(e.finder().unwrap().root(), cwd);
+    e.pick_buffer_list();
+    assert_eq!(e.finder().unwrap().root(), cwd);
+    e.grep(None);
+    assert_eq!(e.grep_picker().unwrap().root(), cwd);
+}

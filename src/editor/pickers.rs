@@ -152,7 +152,7 @@ impl Editor {
     }
 
     pub fn grep(&mut self, query: Option<&str>) {
-        let root = self.working_dir();
+        let root = cwd();
         self.grep_in(&root, query.unwrap_or(""));
     }
 
@@ -188,7 +188,7 @@ impl Editor {
     }
 
     pub fn pick_buffer_list(&mut self) {
-        let root = self.working_dir();
+        let root = cwd();
         let names: Vec<String> = self
             .buffers()
             .into_iter()
@@ -204,7 +204,7 @@ impl Editor {
     }
 
     pub fn find_files(&mut self, query: Option<&str>) {
-        let root = self.working_dir();
+        let root = cwd();
         self.find_files_in(&root, query.unwrap_or(""));
     }
 
@@ -290,6 +290,7 @@ impl Editor {
         Some(said)
     }
 
+    // where the git menu looks for a repo when there's no file: the explorer's folder, if it's open
     pub(crate) fn working_dir(&self) -> PathBuf {
         self.explorer
             .as_ref()
