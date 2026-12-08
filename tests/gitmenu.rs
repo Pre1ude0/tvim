@@ -569,3 +569,21 @@ fn the_graph_scrolls_sideways_to_the_selected_commit() {
     assert!(row.contains('●'), "{screen}");
     assert!(row.contains(" tip"), "the commits keep their room\n{screen}");
 }
+
+#[test]
+fn the_graph_leaves_out_stashes() {
+    let Some(dir) = repo("graph-stash", "a\n") else { return };
+    std::fs::write(dir.join("a.txt"), "wip\n").unwrap();
+    git(&dir, &["stash", "-q"]).unwrap();
+
+    let mut e = open(&dir.join("a.txt"));
+    menu(&mut e, "<Space>Gt");
+    let titles: Vec<&str> = e
+        .git_menu()
+        .unwrap()
+        .entries()
+        .iter()
+        .map(|c| c.title.as_str())
+        .collect();
+    assert_eq!(titles, ["first"]);
+}
