@@ -602,3 +602,14 @@ fn the_graph_shows_tags_beside_branches() {
     // a commit with only a tag is marked as one
     assert!(screen.contains("◇ ● ◇v1"), "{screen}");
 }
+
+#[test]
+fn the_other_tabs_hint_at_the_graph() {
+    let Some(dir) = repo("graph-hint", "a\n") else { return };
+    for keys in ["<Space>G", "<Space>Gl", "<Space>Gb"] {
+        let mut e = open(&dir.join("a.txt"));
+        menu(&mut e, keys);
+        let screen = shown(e, 160, 30);
+        assert!(screen.contains("t graph"), "{keys}\n{screen}");
+    }
+}
