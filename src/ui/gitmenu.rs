@@ -317,6 +317,8 @@ fn graph_view(m: &GitMenu, frame: &mut Frame, graph_pane: Rect, commits_pane: Op
             paint(palette::ROSE, "✦")
         } else if !en.branch.is_empty() {
             paint(palette::ROSE, "⎇")
+        } else if !en.tags.is_empty() {
+            paint(palette::AMBER, "◇")
         } else {
             " ".to_string()
         };
@@ -325,18 +327,17 @@ fn graph_view(m: &GitMenu, frame: &mut Frame, graph_pane: Rect, commits_pane: Op
         let graph_text = style_graph_chars(&lanes);
         let mut left_text = format!("{col0}{indicator} {graph_text}");
 
-        if !en.branch.is_empty() {
+        // the branches, then the tags, as far as the column goes
+        let branch = (!en.branch.is_empty()).then(|| (en.branch.clone(), LILAC));
+        let tags = en.tags.iter().map(|t| (format!("◇{t}"), palette::AMBER));
+        for (label, color) in branch.into_iter().chain(tags) {
             let used = tinsel::text::width(&left_text) + 1;
-            if left_row.width > used {
-                let avail = left_row.width - used;
-                let branch_label = if tinsel::text::width(&en.branch) > avail {
-                    tinsel::text::truncate(&en.branch, avail)
-                } else {
-                    en.branch.clone()
-                };
-                left_text.push(' ');
-                left_text.push_str(&italic(&paint(LILAC, &branch_label)));
+            if left_row.width <= used {
+                break;
             }
+            let label = tinsel::text::truncate(&label, left_row.width - used);
+            left_text.push(' ');
+            left_text.push_str(&italic(&paint(color, &label)));
         }
 
         frame.print(left_row, 0, &left_text);

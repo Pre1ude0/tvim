@@ -52,6 +52,7 @@ pub struct Entry {
     pub author: String,
     pub date: String,
     pub branch: String,
+    pub tags: Vec<String>,
     pub current: bool,
 }
 
@@ -910,6 +911,7 @@ fn read_log(root: &Path) -> Vec<Entry> {
                 author: who.to_string(),
                 date: when.to_string(),
                 branch: String::new(),
+                tags: Vec::new(),
                 current: false,
             })
         })
@@ -937,6 +939,7 @@ fn read_branches(root: &Path) -> Vec<Entry> {
                 author: String::new(),
                 date: when.to_string(),
                 branch: name.to_string(),
+                tags: Vec::new(),
                 current: head == "*",
             })
         })
@@ -1123,7 +1126,7 @@ fn read_graph(root: &Path, limit: usize) -> Vec<Entry> {
             let (id, parents_str, who, when, subject) =
                 (f.next()?, f.next()?, f.next()?, f.next()?, f.next().unwrap_or(""));
             let refs_str = f.next().unwrap_or("");
-            let (is_head, branch) = parse_refs(refs_str);
+            let (is_head, branch, tags) = parse_refs(refs_str);
             let parents: Vec<&str> = parents_str.split_whitespace().collect();
             let graph_str = builder.build_row(id, &parents);
             Some(Entry {
@@ -1133,21 +1136,21 @@ fn read_graph(root: &Path, limit: usize) -> Vec<Entry> {
                 author: who.to_string(),
                 date: when.to_string(),
                 branch,
+                tags,
                 current: is_head,
             })
         })
         .collect()
 }
 
-fn parse_refs(refs_str: &str) -> (bool, String) {
-    if refs_str.is_empty() {
-        return (false, String::new());
-    }
+// from %D: whether HEAD is here, the branches' names and the tags'
+fn parse_refs(refs_str: &str) -> (bool, String, Vec<String>) {
     let mut is_head = false;
     let mut branches = Vec::new();
+    let mut tags = Vec::new();
     for ref_part in refs_str.split(',') {
         let r = ref_part.trim();
-        if r == "origin/HEAD" {
+        if r.is_empty() || r == "origin/HEAD" {
             continue;
         }
         if r == "HEAD" {
@@ -1158,14 +1161,16 @@ fn parse_refs(refs_str: &str) -> (bool, String) {
             if !b.is_empty() {
                 branches.push(b);
             }
-        } else if !r.starts_with("tag: ") {
+        } else if let Some(tag) = r.strip_prefix("tag: ") {
+            tags.push(tag.to_string());
+        } else {
             branches.push(r);
         }
     }
     if branches.is_empty() && is_head {
-        (true, "HEAD".to_string())
+        (true, "HEAD".to_string(), tags)
     } else {
-        (is_head, branches.join(", "))
+        (is_head, branches.join(", "), tags)
     }
 }
 

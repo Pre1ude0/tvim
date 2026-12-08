@@ -587,3 +587,18 @@ fn the_graph_leaves_out_stashes() {
         .collect();
     assert_eq!(titles, ["first"]);
 }
+
+#[test]
+fn the_graph_shows_tags_beside_branches() {
+    let Some(dir) = repo("graph-tags", "a\n") else { return };
+    git(&dir, &["tag", "v1"]).unwrap();
+    git(&dir, &["commit", "-q", "--allow-empty", "-m", "second"]).unwrap();
+    git(&dir, &["tag", "v2"]).unwrap();
+
+    let mut e = open(&dir.join("a.txt"));
+    menu(&mut e, "<Space>Gt");
+    let screen = shown(e, 110, 30);
+    assert!(screen.contains("● trunk ◇v2"), "{screen}");
+    // a commit with only a tag is marked as one
+    assert!(screen.contains("◇ ● ◇v1"), "{screen}");
+}
