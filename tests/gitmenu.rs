@@ -474,3 +474,21 @@ fn opening_git_menu_from_directory_explorer() {
     let m = e.git_menu().unwrap();
     assert_eq!(m.repo_name(), dir.file_name().unwrap().to_str().unwrap());
 }
+
+#[test]
+fn a_command_run_over_the_graph_shows_its_output() {
+    let Some(dir) = repo("graph-output", "a\n") else { return };
+
+    let mut e = open(&dir.join("a.txt"));
+    menu(&mut e, "<Space>Gt");
+    menu(&mut e, ":config user.name<CR>");
+    assert_eq!(e.git_menu().unwrap().tab(), Tab::Graph);
+    let screen = shown(e, 110, 30);
+    for want in ["$ git config user.name", "✓ exit 0", "close output", "●"] {
+        assert!(screen.contains(want), "{want}\n{screen}");
+    }
+    assert!(
+        !screen.contains("first"),
+        "the output takes the commits' place\n{screen}"
+    );
+}

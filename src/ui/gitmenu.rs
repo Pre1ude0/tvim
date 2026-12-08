@@ -92,9 +92,11 @@ pub(super) fn draw(m: &GitMenu, frame: &mut Frame, c: &Colors) -> Option<(usize,
             entries(m, frame, list, c);
             right_pane(m, frame, pane, t);
         }
-        Tab::Graph => {
-            graph_view(m, frame, list, pane, c);
+        Tab::Graph if m.output().is_some() => {
+            graph_view(m, frame, list, None, c);
+            right_pane(m, frame, pane, t);
         }
+        Tab::Graph => graph_view(m, frame, list, Some(pane), c),
     }
     let at = prompt(
         m,
@@ -270,7 +272,7 @@ fn entries(m: &GitMenu, frame: &mut Frame, list: Rect, c: &Colors) {
     }
 }
 
-fn graph_view(m: &GitMenu, frame: &mut Frame, graph_pane: Rect, commits_pane: Rect, c: &Colors) {
+fn graph_view(m: &GitMenu, frame: &mut Frame, graph_pane: Rect, commits_pane: Option<Rect>, c: &Colors) {
     let all = m.entries();
     if all.is_empty() {
         let note = if m.busy().is_some() {
@@ -285,10 +287,8 @@ fn graph_view(m: &GitMenu, frame: &mut Frame, graph_pane: Rect, commits_pane: Re
     for (i, en) in all.iter().enumerate().skip(top).take(graph_pane.height) {
         let y = graph_pane.y + i - top;
         let left_row = Rect::new(graph_pane.x, y, graph_pane.width, 1);
-        let right_row = Rect::new(commits_pane.x, y, commits_pane.width, 1);
         if i == m.selected() {
             mark_row(frame, left_row, c);
-            frame.tint(right_row, mix(c.bar, palette::ROSE, 0.22));
         }
 
         let col0 = if i == m.selected() {
@@ -324,8 +324,13 @@ fn graph_view(m: &GitMenu, frame: &mut Frame, graph_pane: Rect, commits_pane: Re
 
         frame.print(left_row, 0, &left_text);
 
-        let commit_text = format_commit_entry(en, commits_pane.width);
-        frame.print(right_row, 0, &commit_text);
+        if let Some(pane) = commits_pane {
+            let right_row = Rect::new(pane.x, y, pane.width, 1);
+            if i == m.selected() {
+                frame.tint(right_row, mix(c.bar, palette::ROSE, 0.22));
+            }
+            frame.print(right_row, 0, &format_commit_entry(en, pane.width));
+        }
     }
 }
 
