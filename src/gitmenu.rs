@@ -7,6 +7,8 @@ use crate::text::split_args;
 
 const MAX_LINES: usize = 3000;
 const LOG_LENGTH: usize = 30;
+// how many commits the graph reads at a time
+const GRAPH_PAGE: usize = 200;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Group {
@@ -121,6 +123,7 @@ pub struct GitMenu {
     log: Vec<Entry>,
     branches: Vec<Entry>,
     graph: Vec<Entry>,
+    graph_limit: usize,
     peeks: HashMap<String, Vec<String>>,
     peek_scroll: usize,
     typing: Option<(Typing, TextInput)>,
@@ -149,6 +152,7 @@ impl GitMenu {
             log: Vec::new(),
             branches: Vec::new(),
             graph: Vec::new(),
+            graph_limit: GRAPH_PAGE,
             peeks: HashMap::new(),
             peek_scroll: 0,
             typing: None,
@@ -357,6 +361,7 @@ impl GitMenu {
             return false;
         };
         let tab = self.tab;
+        let limit = self.graph_limit;
         self.busy = Some(label.to_string());
         self.note = None;
         self.job = Some(Job::spawn(move || {
@@ -367,7 +372,7 @@ impl GitMenu {
             match tab {
                 Tab::Log if done.log.is_none() => done.log = Some(read_log(&root)),
                 Tab::Branches if done.branches.is_none() => done.branches = Some(read_branches(&root)),
-                Tab::Graph if done.graph.is_none() => done.graph = Some(read_graph(&root)),
+                Tab::Graph if done.graph.is_none() => done.graph = Some(read_graph(&root, limit)),
                 _ => {}
             }
             done
@@ -492,7 +497,17 @@ impl GitMenu {
             self.selected = at;
             self.peek_scroll = 0;
         }
+        self.want_more_graph();
         self.want_peek();
+    }
+
+    // another page of the graph, once the cursor nears the end of what's been read
+    fn want_more_graph(&mut self) {
+        let full = self.graph.len() >= self.graph_limit;
+        if self.tab == Tab::Graph && full && self.job.is_none() && self.selected + 10 >= self.graph.len() {
+            self.graph_limit += GRAPH_PAGE;
+            self.start("reading more", |_| Done::default());
+        }
     }
 
     fn switch_tab(&mut self, tab: Tab) {
@@ -514,10 +529,8 @@ impl GitMenu {
                 });
             }
             Tab::Graph => {
-                self.start("reading graph", |root| Done {
-                    graph: Some(read_graph(root)),
-                    ..Done::default()
-                });
+                // the job reads the open tab, so there's no more to ask of it
+                self.start("reading graph", |_| Done::default());
             }
         }
     }
@@ -1089,8 +1102,8 @@ fn glyph(mask: u8, is_lane_col: bool) -> char {
     }
 }
 
-fn read_graph(root: &Path) -> Vec<Entry> {
-    let n = format!("-n{LOG_LENGTH}");
+fn read_graph(root: &Path, limit: usize) -> Vec<Entry> {
+    let n = format!("-n{limit}");
     let (_, out, _) = git(
         root,
         &[

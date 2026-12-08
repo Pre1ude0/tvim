@@ -492,3 +492,42 @@ fn a_command_run_over_the_graph_shows_its_output() {
         "the output takes the commits' place\n{screen}"
     );
 }
+
+// `n` empty commits on top of what's there, in one go
+fn commits(dir: &Path, n: usize) {
+    let mut stream = String::new();
+    for i in 0..n {
+        let message = format!("c{i}");
+        stream.push_str(&format!(
+            "commit refs/heads/trunk\ncommitter t <t@t> {} +0000\ndata {}\n{message}\n",
+            2_000_000_000u64 + i as u64,
+            message.len(),
+        ));
+        if i == 0 {
+            stream.push_str("from refs/heads/trunk^0\n");
+        }
+    }
+    let mut child = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["fast-import", "--quiet"])
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(&mut child.stdin.take().unwrap(), stream.as_bytes()).unwrap();
+    assert!(child.wait().unwrap().success());
+}
+
+#[test]
+fn the_graph_reads_more_commits_on_reaching_its_end() {
+    let Some(dir) = repo("graph-more", "a\n") else { return };
+    commits(&dir, 250);
+
+    let mut e = open(&dir.join("a.txt"));
+    menu(&mut e, "<Space>Gt");
+    assert_eq!(e.git_menu().unwrap().entries().len(), 200);
+    menu(&mut e, "G");
+    let m = e.git_menu().unwrap();
+    assert_eq!(m.entries().len(), 251);
+    assert_eq!(m.selected(), 199, "the cursor stays where it was");
+}
