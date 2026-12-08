@@ -63,9 +63,8 @@ pub(super) fn draw(m: &GitMenu, frame: &mut Frame, c: &Colors) -> Option<(usize,
 
     header(m, frame, Rect::new(inner.x, inner.y, inner.width, 1), t);
     let is_graph = m.tab() == Tab::Graph;
-    let graph_col_width = (inner.width * 3 / 10).clamp(18, 30);
     let list_width = if is_graph {
-        graph_col_width
+        graph_width(m, inner.width)
     } else {
         (inner.width * 2 / 5).clamp(20, 48).min(inner.width)
     };
@@ -272,6 +271,16 @@ fn entries(m: &GitMenu, frame: &mut Frame, list: Rect, c: &Colors) {
     }
 }
 
+// the marker, the indicator and a space, before the lanes
+const GRAPH_MARGIN: usize = 3;
+
+// wide enough for every lane where it can be, leaving the commits the larger half or so
+fn graph_width(m: &GitMenu, width: usize) -> usize {
+    let usual = (width * 3 / 10).clamp(18, 30);
+    let lanes = m.entries().iter().map(|e| e.detail.chars().count()).max().unwrap_or(0);
+    (lanes + GRAPH_MARGIN + 1).min(width / 2).max(usual)
+}
+
 fn graph_view(m: &GitMenu, frame: &mut Frame, graph_pane: Rect, commits_pane: Option<Rect>, c: &Colors) {
     let all = m.entries();
     if all.is_empty() {
@@ -284,6 +293,13 @@ fn graph_view(m: &GitMenu, frame: &mut Frame, graph_pane: Rect, commits_pane: Op
         return;
     }
     let top = (m.selected() + 1).saturating_sub(graph_pane.height);
+    // with more lanes than fit, slide them all along to keep the selected commit in view
+    let room = graph_pane.width.saturating_sub(GRAPH_MARGIN + 1);
+    let dot = all
+        .get(m.selected())
+        .and_then(|e| e.detail.chars().position(|c| c == '●'))
+        .unwrap_or(0);
+    let from = (dot + 1).saturating_sub(room);
     for (i, en) in all.iter().enumerate().skip(top).take(graph_pane.height) {
         let y = graph_pane.y + i - top;
         let left_row = Rect::new(graph_pane.x, y, graph_pane.width, 1);
@@ -305,7 +321,8 @@ fn graph_view(m: &GitMenu, frame: &mut Frame, graph_pane: Rect, commits_pane: Op
             " ".to_string()
         };
 
-        let graph_text = style_graph_chars(&en.detail);
+        let lanes: String = en.detail.chars().skip(from).take(room).collect();
+        let graph_text = style_graph_chars(&lanes);
         let mut left_text = format!("{col0}{indicator} {graph_text}");
 
         if !en.branch.is_empty() {

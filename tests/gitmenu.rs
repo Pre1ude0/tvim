@@ -531,3 +531,41 @@ fn the_graph_reads_more_commits_on_reaching_its_end() {
     assert_eq!(m.entries().len(), 251);
     assert_eq!(m.selected(), 199, "the cursor stays where it was");
 }
+
+// `n` branches off the first commit, each a lane of its own in the graph
+fn branches(dir: &Path, n: usize) {
+    for i in 0..n {
+        git(dir, &["checkout", "-q", "trunk"]).unwrap();
+        git(dir, &["checkout", "-qb", &format!("b{i}")]).unwrap();
+        git(dir, &["commit", "-q", "--allow-empty", "-m", &format!("tip{i}")]).unwrap();
+    }
+}
+
+#[test]
+fn the_graph_widens_to_fit_its_lanes() {
+    let Some(dir) = repo("graph-wide", "a\n") else { return };
+    branches(&dir, 18);
+
+    let mut e = open(&dir.join("a.txt"));
+    menu(&mut e, "<Space>Gt");
+    let screen = shown(e, 110, 30);
+    let tips: Vec<&str> = screen.lines().filter(|l| l.contains(" tip")).collect();
+    assert_eq!(tips.len(), 18, "{screen}");
+    assert!(tips.iter().all(|l| l.contains('●')), "{screen}");
+}
+
+#[test]
+fn the_graph_scrolls_sideways_to_the_selected_commit() {
+    let Some(dir) = repo("graph-scroll", "a\n") else { return };
+    branches(&dir, 40);
+
+    let mut e = open(&dir.join("a.txt"));
+    // the last tip is in the rightmost lane, just above the commit they all start from
+    menu(&mut e, "<Space>Gt");
+    menu(&mut e, "Gk");
+    assert_eq!(e.git_menu().unwrap().selected(), 39);
+    let screen = shown(e, 80, 30);
+    let row = screen.lines().find(|l| l.contains('▌')).unwrap();
+    assert!(row.contains('●'), "{screen}");
+    assert!(row.contains(" tip"), "the commits keep their room\n{screen}");
+}
