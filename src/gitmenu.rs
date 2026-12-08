@@ -125,6 +125,8 @@ pub struct GitMenu {
     branches: Vec<Entry>,
     graph: Vec<Entry>,
     graph_limit: usize,
+    // the selected commit's diff is open beside the graph, in place of the commit list
+    graph_diff: bool,
     peeks: HashMap<String, Vec<String>>,
     peek_scroll: usize,
     typing: Option<(Typing, TextInput)>,
@@ -154,6 +156,7 @@ impl GitMenu {
             branches: Vec::new(),
             graph: Vec::new(),
             graph_limit: GRAPH_PAGE,
+            graph_diff: false,
             peeks: HashMap::new(),
             peek_scroll: 0,
             typing: None,
@@ -250,6 +253,10 @@ impl GitMenu {
         self.opened
     }
 
+    pub fn graph_diff(&self) -> bool {
+        self.graph_diff
+    }
+
     pub fn peek_scroll(&self) -> usize {
         self.peek_scroll
     }
@@ -274,7 +281,11 @@ impl GitMenu {
             Tab::Files => self.current().map(|c| format!("{:?}:{}", c.group, c.path)),
             Tab::Log => self.log.get(self.selected).map(|e| format!("commit:{}", e.id)),
             Tab::Branches => self.branches.get(self.selected).map(|e| format!("branch:{}", e.id)),
-            Tab::Graph => None,
+            Tab::Graph => self
+                .graph
+                .get(self.selected)
+                .filter(|_| self.graph_diff)
+                .map(|e| format!("patch:{}", e.id)),
         }
     }
 
@@ -347,7 +358,7 @@ impl GitMenu {
             },
             Tab::Log => Peeking::Commit(self.log[self.selected].id.clone()),
             Tab::Branches => Peeking::Branch(self.branches[self.selected].id.clone()),
-            Tab::Graph => return,
+            Tab::Graph => Peeking::Patch(self.graph[self.selected].id.clone()),
         };
         self.peeking = Some(key.clone());
         self.peek = Some(Job::spawn(move || (key, peek(&root, what))));
@@ -421,6 +432,7 @@ impl GitMenu {
     fn menu_key(&mut self, key: Key, unsaved: bool) -> Want {
         let files = self.tab == Tab::Files;
         match key {
+            Key::Esc | Key::Char('q') if self.graph_diff => self.graph_diff = false,
             Key::Esc | Key::Char('q') | Key::Ctrl('c') => return Want::Close,
             Key::Char('j') | Key::Down => self.select(self.selected + 1),
             Key::Char('k') | Key::Up => self.select(self.selected.saturating_sub(1)),
@@ -485,7 +497,11 @@ impl GitMenu {
                 }
                 Tab::Branches => self.switch_branch(unsaved),
                 Tab::Log => {}
-                Tab::Graph => {}
+                Tab::Graph => {
+                    self.graph_diff = !self.graph_diff && !self.graph.is_empty();
+                    self.peek_scroll = 0;
+                    self.want_peek();
+                }
             },
             _ => {}
         }
@@ -513,6 +529,7 @@ impl GitMenu {
 
     fn switch_tab(&mut self, tab: Tab) {
         self.tab = tab;
+        self.graph_diff = false;
         self.selected = 0;
         self.peek_scroll = 0;
         match tab {
@@ -1177,6 +1194,7 @@ fn parse_refs(refs_str: &str) -> (bool, String, Vec<String>) {
 enum Peeking {
     File(Change),
     Commit(String),
+    Patch(String),
     Branch(String),
 }
 
@@ -1227,6 +1245,22 @@ fn peek(root: &Path, what: Peeking) -> Vec<String> {
             out
         }
         Peeking::Commit(id) => lines(git(root, &["show", "--stat", "--format=medium", &id]).1),
+        // a merge is shown against the branch it was merged into
+        Peeking::Patch(id) => lines(
+            git(
+                root,
+                &[
+                    "show",
+                    "--no-ext-diff",
+                    "--stat",
+                    "--patch",
+                    "--diff-merges=first-parent",
+                    "--format=medium",
+                    &id,
+                ],
+            )
+            .1,
+        ),
         Peeking::Branch(id) => lines(git(root, &["log", "--oneline", "-n20", &id]).1),
     }
 }

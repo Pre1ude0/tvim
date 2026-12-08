@@ -613,3 +613,33 @@ fn the_other_tabs_hint_at_the_graph() {
         assert!(screen.contains("t graph"), "{keys}\n{screen}");
     }
 }
+
+#[test]
+fn enter_on_the_graph_shows_the_commit_diff() {
+    let Some(dir) = repo("graph-diff", "a\n") else { return };
+    std::fs::write(dir.join("a.txt"), "a\nadded\n").unwrap();
+    git(&dir, &["commit", "-q", "-am", "second"]).unwrap();
+
+    let mut e = open(&dir.join("a.txt"));
+    menu(&mut e, "<Space>Gt");
+    menu(&mut e, "<CR>");
+    let screen = shown(e, 110, 30);
+    for want in ["+added", "esc close diff", "●"] {
+        assert!(screen.contains(want), "{want}\n{screen}");
+    }
+
+    // the diff follows the cursor
+    let mut e = open(&dir.join("a.txt"));
+    menu(&mut e, "<Space>Gt");
+    menu(&mut e, "<CR>");
+    menu(&mut e, "j");
+    let m = e.git_menu().unwrap();
+    assert!(m.peek().unwrap().iter().any(|l| l == "+a"), "{:?}", m.peek());
+
+    // esc closes the diff, not the menu
+    menu(&mut e, "<Esc>");
+    assert!(e.git_menu().is_some());
+    let screen = shown(e, 110, 30);
+    assert!(screen.contains("second (t, "), "{screen}");
+    assert!(!screen.contains("+added"), "{screen}");
+}

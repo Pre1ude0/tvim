@@ -91,7 +91,7 @@ pub(super) fn draw(m: &GitMenu, frame: &mut Frame, c: &Colors) -> Option<(usize,
             entries(m, frame, list, c);
             right_pane(m, frame, pane, t);
         }
-        Tab::Graph if m.output().is_some() => {
+        Tab::Graph if m.output().is_some() || m.graph_diff() => {
             graph_view(m, frame, list, None, c);
             right_pane(m, frame, pane, t);
         }
@@ -504,7 +504,15 @@ fn right_pane(m: &GitMenu, frame: &mut Frame, pane: Rect, t: f64) {
                 italic(&paint(palette::MUTED, what))
             )
         }),
-        Tab::Log | Tab::Branches | Tab::Graph => m.entries().get(m.selected()).map(|en| {
+        // a graph entry's detail is its lanes, so the subject goes beside the id
+        Tab::Graph => m.entries().get(m.selected()).map(|en| {
+            format!(
+                "{}  {}",
+                bold(&paint(palette::TEXT, &en.id)),
+                italic(&paint(palette::MUTED, &en.title))
+            )
+        }),
+        Tab::Log | Tab::Branches => m.entries().get(m.selected()).map(|en| {
             let detail = if en.detail.is_empty() {
                 String::new()
             } else {
@@ -609,8 +617,15 @@ fn hints(m: &GitMenu, frame: &mut Frame, row: Rect) {
                 (":", "git …"),
                 ("q", "close"),
             ],
+            Tab::Graph if m.graph_diff() => &[
+                ("j/k", "move"),
+                ("J/K", "scroll"),
+                ("esc", "close diff"),
+                (":", "git …"),
+            ],
             Tab::Graph => &[
                 ("j/k", "move"),
+                ("⏎", "diff"),
                 ("t", "files"),
                 ("l", "log"),
                 ("b", "branches"),
