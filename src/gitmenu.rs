@@ -1168,9 +1168,9 @@ fn parse_refs(refs_str: &str) -> (bool, String, Vec<String>) {
     let mut is_head = false;
     let mut branches = Vec::new();
     let mut tags = Vec::new();
-    for ref_part in refs_str.split(',') {
+    for ref_part in refs_str.split(", ") {
         let r = ref_part.trim();
-        if r.is_empty() || r == "origin/HEAD" {
+        if r.is_empty() || r.ends_with("/HEAD") {
             continue;
         }
         if r == "HEAD" {

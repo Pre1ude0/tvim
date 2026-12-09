@@ -630,6 +630,31 @@ fn the_graph_shows_tags_beside_branches() {
 }
 
 #[test]
+fn the_graph_names_branches_as_git_does() {
+    let Some(dir) = repo("graph-branch-names", "a\n") else {
+        return;
+    };
+    git(&dir, &["branch", "feat,x"]).unwrap();
+    git(&dir, &["update-ref", "refs/remotes/upstream/trunk", "HEAD"]).unwrap();
+    git(
+        &dir,
+        &[
+            "symbolic-ref",
+            "refs/remotes/upstream/HEAD",
+            "refs/remotes/upstream/trunk",
+        ],
+    )
+    .unwrap();
+
+    let mut e = open(&dir.join("a.txt"));
+    menu(&mut e, "<Space>Gt");
+    let m = e.git_menu().unwrap();
+    let mut names: Vec<&str> = m.entries()[0].branch.split(", ").collect();
+    names.sort();
+    assert_eq!(names, ["feat,x", "trunk", "upstream/trunk"]);
+}
+
+#[test]
 fn the_other_tabs_hint_at_the_graph() {
     let Some(dir) = repo("graph-hint", "a\n") else { return };
     for keys in ["<Space>G", "<Space>Gl", "<Space>Gb"] {
