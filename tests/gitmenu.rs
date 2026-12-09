@@ -532,6 +532,19 @@ fn the_graph_reads_more_commits_on_reaching_its_end() {
     assert_eq!(m.selected(), 199, "the cursor stays where it was");
 }
 
+#[test]
+fn the_graph_reads_more_commits_once_it_is_no_longer_busy() {
+    let Some(dir) = repo("graph-more-busy", "a\n") else {
+        return;
+    };
+    commits(&dir, 250);
+
+    let mut e = open(&dir.join("a.txt"));
+    menu(&mut e, "<Space>Gt");
+    menu(&mut e, "rG");
+    assert_eq!(e.git_menu().unwrap().entries().len(), 251);
+}
+
 // `n` branches off the first commit, each a lane of its own in the graph
 fn branches(dir: &Path, n: usize) {
     for i in 0..n {

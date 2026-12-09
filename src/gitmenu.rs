@@ -333,6 +333,8 @@ impl GitMenu {
             self.selected = self.selected.min(self.len().saturating_sub(1));
             if let Some(cmd) = self.queued.take().filter(|_| self.status.is_some()) {
                 self.command(&cmd);
+            } else {
+                self.want_more_graph();
             }
         }
         if let Some((key, lines)) = take(&mut self.peek) {
