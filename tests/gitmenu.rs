@@ -615,6 +615,23 @@ fn the_graph_leaves_out_stashes() {
 }
 
 #[test]
+fn the_graph_leaves_out_notes() {
+    let Some(dir) = repo("graph-notes", "a\n") else { return };
+    git(&dir, &["notes", "add", "-m", "a note"]).unwrap();
+
+    let mut e = open(&dir.join("a.txt"));
+    menu(&mut e, "<Space>Gt");
+    let titles: Vec<&str> = e
+        .git_menu()
+        .unwrap()
+        .entries()
+        .iter()
+        .map(|c| c.title.as_str())
+        .collect();
+    assert_eq!(titles, ["first"]);
+}
+
+#[test]
 fn the_graph_shows_tags_beside_branches() {
     let Some(dir) = repo("graph-tags", "a\n") else { return };
     git(&dir, &["tag", "v1"]).unwrap();

@@ -1134,6 +1134,7 @@ fn read_graph(root: &Path, limit: usize) -> Vec<Entry> {
             &n,
             // a stash is two or three commits of git's own bookkeeping; --exclude goes before --all
             "--exclude=refs/stash",
+            "--exclude=refs/notes/*",
             "--all",
             "--topo-order",
             "--format=%h%x1f%p%x1f%an%x1f%ar%x1f%s%x1f%D",
