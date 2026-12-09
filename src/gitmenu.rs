@@ -499,6 +499,7 @@ impl GitMenu {
                 }
                 Tab::Branches => self.switch_branch(unsaved),
                 Tab::Log => {}
+                Tab::Graph if self.output.is_some() => {}
                 Tab::Graph => {
                     self.graph_diff = !self.graph_diff && !self.graph.is_empty();
                     self.peek_scroll = 0;

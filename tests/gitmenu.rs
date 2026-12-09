@@ -493,6 +493,19 @@ fn a_command_run_over_the_graph_shows_its_output() {
     );
 }
 
+#[test]
+fn enter_over_command_output_leaves_the_graph_as_it_was() {
+    let Some(dir) = repo("graph-output-enter", "a\n") else {
+        return;
+    };
+
+    let mut e = open(&dir.join("a.txt"));
+    menu(&mut e, "<Space>Gt");
+    menu(&mut e, ":config user.name<CR>");
+    menu(&mut e, "<CR><Esc>");
+    assert!(!e.git_menu().unwrap().graph_diff());
+}
+
 // `n` empty commits on top of what's there, in one go
 fn commits(dir: &Path, n: usize) {
     let mut stream = String::new();
